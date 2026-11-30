@@ -4,6 +4,7 @@ import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -22,8 +23,20 @@ private fun UiDevice.clickWhenStable(selector: BySelector, attempts: Int = 5) {
     error("Could not click $selector after $attempts attempts")
 }
 
+/** The home grid is longer than the screen: scroll until the tile is there. */
+private fun UiDevice.scrollToTile(name: String) {
+    repeat(5) {
+        if (hasObject(By.text(name))) return
+        val grid = findObject(By.scrollable(true)) ?: return
+        grid.setGestureMargin(displayWidth / 10)
+        grid.scroll(Direction.DOWN, 0.8f)
+        waitForIdle()
+    }
+}
+
 /** Opens a tool from the home grid, waits for its page, and comes back. */
 private fun MacrobenchmarkScope.visit(tool: String) {
+    device.scrollToTile(tool)
     device.clickWhenStable(By.text(tool))
     check(device.wait(Until.hasObject(By.desc("Back")), 8_000)) { "$tool did not open" }
     device.pressBack()

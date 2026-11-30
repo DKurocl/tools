@@ -53,8 +53,8 @@ fun ToolButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
  */
 @Composable
 fun ColumnScope.Adaptive(visual: @Composable (landscape: Boolean) -> Unit, controls: @Composable ColumnScope.() -> Unit) {
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val landscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val landscape = window.width > window.height
     if (landscape) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { visual(true) }
