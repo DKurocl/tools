@@ -79,18 +79,21 @@ fun TorchTool(services: ToolServices, onBack: () -> Unit) {
 fun TorchScreen(on: Boolean, levels: TorchLevels, level: Int, mode: Int, onToggle: () -> Unit, onLevel: (Int) -> Unit, onMode: (Int) -> Unit, onBack: () -> Unit) {
     PageScaffold("Torch", onBack) {
         ConnectedChoice(listOf("Steady", "SOS"), mode, onMode, Modifier.fillMaxWidth())
-        Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-            val cs = MaterialTheme.colorScheme
-            Surface(onClick = onToggle, shape = CircleShape, color = if (on) cs.primary else cs.surfaceContainerHighest, modifier = Modifier.size(176.dp).semantics { contentDescription = "Torch switch" }) {
-                Box(contentAlignment = Alignment.Center) {
-                    Symbol(if (on) Glyph.FLASHLIGHT_ON else Glyph.FLASHLIGHT_OFF, size = 72.dp, color = if (on) cs.onPrimary else cs.onSurfaceVariant, filled = on)
+        Adaptive(visual = {
+            Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                val cs = MaterialTheme.colorScheme
+                Surface(onClick = onToggle, shape = CircleShape, color = if (on) cs.primary else cs.surfaceContainerHighest, modifier = Modifier.size(176.dp).semantics { contentDescription = "Torch switch" }) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Symbol(if (on) Glyph.FLASHLIGHT_ON else Glyph.FLASHLIGHT_OFF, size = 72.dp, color = if (on) cs.onPrimary else cs.onSurfaceVariant, filled = on)
+                    }
                 }
             }
+        }) {
+            BigReading(if (on) (if (mode == 1) "SOS" else "On") else "Off", if (levels.steps > 1) "Brightness $level of ${levels.steps}" else "This phone's torch has one brightness")
+            if (levels.steps > 1) {
+                Slider(value = levels.positionFor(level).toFloat(), onValueChange = { onLevel(levels.levelFor(it.toDouble())) }, steps = (levels.steps - 2).coerceAtLeast(0), modifier = Modifier.fillMaxWidth())
+            }
+            AccuracyNote(if (mode == 1) "SOS flashes three short, three long, three short, and stops when you leave this page." else "The torch stays on when you leave this page. The Quick Settings tile switches it off.")
         }
-        BigReading(if (on) (if (mode == 1) "SOS" else "On") else "Off", if (levels.steps > 1) "Brightness $level of ${levels.steps}" else "This phone's torch has one brightness")
-        if (levels.steps > 1) {
-            Slider(value = levels.positionFor(level).toFloat(), onValueChange = { onLevel(levels.levelFor(it.toDouble())) }, steps = (levels.steps - 2).coerceAtLeast(0), modifier = Modifier.fillMaxWidth())
-        }
-        AccuracyNote(if (mode == 1) "SOS flashes three short, three long, three short, and stops when you leave this page." else "The torch stays on when you leave this page. The Quick Settings tile switches it off.")
     }
 }

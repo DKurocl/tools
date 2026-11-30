@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import java.util.Locale
 import kotlinx.coroutines.flow.flow
 import ua.olex.family.EmptyState
@@ -81,7 +83,9 @@ fun SoundScreen(state: SoundState, offset: Int, onReset: () -> Unit, onCalibrate
 @Composable
 private fun Graph(values: List<Double>) {
     val cs = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+    val description = if (values.isEmpty()) "Level graph, no data yet"
+        else String.format(Locale.US, "Level over the last %d seconds, from %.0f to %.0f dB(A)", values.size, values.min(), values.max())
+    Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = description }) {
         val lo = 30.0; val hi = 110.0
         fun y(db: Double) = (size.height * (1 - ((db - lo) / (hi - lo)).coerceIn(0.0, 1.0))).toFloat()
         for (g in listOf(40.0, 60.0, 80.0, 100.0)) drawLine(cs.outlineVariant, Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx())

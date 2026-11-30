@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import ua.olex.family.EntryIcon
 import ua.olex.family.FamilyRow
 import ua.olex.family.Glyph
@@ -86,22 +87,23 @@ fun CompassTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
 fun CompassScreen(heading: () -> Double, slow: HeadingSample, north: NorthMode, onTrueNorth: (Boolean) -> Unit, onBack: () -> Unit) {
     PageScaffold("Compass", onBack) {
         val shown = slow.trueHeading((north as? NorthMode.True)?.declination)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Dial(heading) }
-        BigReading(Format.heading(shown), Compass.cardinal(shown) + if (!slow.flat) "  (back of the phone)" else "")
-        if (slow.accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
-            FamilyRow(RowPlace.Alone, "Calibrate the compass", "Move the phone in a figure eight a few times, away from metal and magnets.", leading = { EntryIcon(Glyph.COMPASS_CALIBRATION) })
+        Adaptive(visual = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Dial(heading) } }) {
+            BigReading(Format.heading(shown), Compass.cardinal(shown) + if (!slow.flat) "  (back of the phone)" else "")
+            if (slow.accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+                FamilyRow(RowPlace.Alone, "Calibrate the compass", "Move the phone in a figure eight a few times, away from metal and magnets.", leading = { EntryIcon(Glyph.COMPASS_CALIBRATION) })
+            }
+            SwitchRow(RowPlace.Alone, "True north", when (north) {
+                NorthMode.Magnetic -> "Showing magnetic north. Turn on to correct for declination."
+                NorthMode.NeedsPermission -> "Needs the approximate location permission to know your declination."
+                NorthMode.NoLocation -> "No recent location yet, showing magnetic north."
+                is NorthMode.True -> "Corrected by ${Format.signedDegrees(north.declination)} for your region."
+            }, checked = north is NorthMode.True || north == NorthMode.NoLocation, onChange = onTrueNorth)
+            AccuracyNote(when {
+                slow.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "The sensor reports high accuracy. Metal, speakers and cases still bend a compass."
+                slow.accuracy == SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "The sensor reports medium accuracy; a few degrees of error are normal."
+                else -> "The sensor reports low accuracy: do not trust this heading until it is calibrated."
+            })
         }
-        SwitchRow(RowPlace.Alone, "True north", when (north) {
-            NorthMode.Magnetic -> "Showing magnetic north. Turn on to correct for declination."
-            NorthMode.NeedsPermission -> "Needs the approximate location permission to know your declination."
-            NorthMode.NoLocation -> "No recent location yet, showing magnetic north."
-            is NorthMode.True -> "Corrected by ${Format.signedDegrees(north.declination)} for your region."
-        }, checked = north is NorthMode.True || north == NorthMode.NoLocation, onChange = onTrueNorth)
-        AccuracyNote(when {
-            slow.accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "The sensor reports high accuracy. Metal, speakers and cases still bend a compass."
-            slow.accuracy == SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "The sensor reports medium accuracy; a few degrees of error are normal."
-            else -> "The sensor reports low accuracy: do not trust this heading until it is calibrated."
-        })
     }
 }
 
@@ -111,7 +113,7 @@ private fun Dial(heading: () -> Double) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.titleLarge.copy(color = cs.onSurface)
     val north = MaterialTheme.typography.titleLarge.copy(color = cs.error)
-    Canvas(Modifier.size(300.dp)) {
+    Canvas(Modifier.size(300.dp).clearAndSetSemantics { }) {
         val c = Offset(size.width / 2, size.height / 2)
         val r = size.minDimension / 2 - 4.dp.toPx()
         // The card turns against the heading; the pointer at the top stays.

@@ -177,40 +177,43 @@ fun MeasureScreen(
     val measurement = Measure.of(mode, slow.points)
     PageScaffold("Measure", onBack, fab = fab, floatingActionButton = { FamilyFab("Add point", Glyph.ADD, fab, onAdd) }) {
         ConnectedChoice(MeasureMode.entries.map { it.label }, mode.ordinal, { onMode(MeasureMode.entries[it]) }, Modifier.fillMaxWidth())
-        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(28.dp))) {
-            preview()
-            ComposeCanvas(Modifier.fillMaxSize()) {
-                val s = snapshot()
-                drawIntoCanvas { drawOverlay(it.nativeCanvas, buildOverlay(s, mode, imperial), density) }
-                // The reticle: where the next point will go. Solid when it is on a surface.
-                val c = Offset(size.width / 2, size.height / 2)
-                val color = if (s.hitValid) Color.White else Color.White.copy(alpha = 0.45f)
-                drawCircle(color, 18.dp.toPx(), c, style = Stroke(if (s.hitValid) 3.dp.toPx() else 2.dp.toPx()))
-                drawCircle(color, 3.dp.toPx(), c)
+        Adaptive(visual = { landscape ->
+            Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) 4f / 3f else 3f / 4f).clip(RoundedCornerShape(28.dp))) {
+                preview()
+                ComposeCanvas(Modifier.fillMaxSize()) {
+                    val s = snapshot()
+                    drawIntoCanvas { drawOverlay(it.nativeCanvas, buildOverlay(s, mode, imperial), density) }
+                    // The reticle: where the next point will go. Solid when it is on a surface.
+                    val c = Offset(size.width / 2, size.height / 2)
+                    val color = if (s.hitValid) Color.White else Color.White.copy(alpha = 0.45f)
+                    drawCircle(color, 18.dp.toPx(), c, style = Stroke(if (s.hitValid) 3.dp.toPx() else 2.dp.toPx()))
+                    drawCircle(color, 3.dp.toPx(), c)
+                }
+                slow.hint?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(12.dp)
+                        .clip(RoundedCornerShape(50)).background(Color(0xAA000000)).padding(horizontal = 14.dp, vertical = 6.dp))
+                }
             }
-            slow.hint?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(12.dp)
-                    .clip(RoundedCornerShape(50)).background(Color(0xAA000000)).padding(horizontal = 14.dp, vertical = 6.dp))
+        }) {
+            val (value, caption) = readout(measurement, imperial, mode)
+            BigReading(value, caption)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolButton("Undo", onUndo, Modifier.weight(1f), enabled = slow.points.isNotEmpty())
+                ToolButton("Clear", onClear, Modifier.weight(1f), outlined = true, enabled = slow.points.isNotEmpty())
+                ToolButton("Save", onSave, Modifier.weight(1f), enabled = measurement.ready)
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FamilyChip("Metric", !imperial, { onUnits(false) })
+                FamilyChip("Imperial", imperial, { onUnits(true) })
+            }
+            if (note != null) AccuracyNote(note)
+            if (mode == MeasureMode.Area && !measurement.flat) AccuracyNote("These points are not on one flat surface, so the area is approximate.")
+            AccuracyNote(when (mode) {
+                MeasureMode.Distance -> "Aim the circle at a surface and tap Add point for each corner. Each tap adds a segment."
+                MeasureMode.Height -> "First add a point on the floor, then a point at the top."
+                MeasureMode.Area -> "Add the corners of the surface in order, at least three."
+            } + " Phone AR is usually within a few percent at arm's length and worse on shiny, plain or dark surfaces.")
         }
-        val (value, caption) = readout(measurement, imperial, mode)
-        BigReading(value, caption)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolButton("Undo", onUndo, Modifier.weight(1f), enabled = slow.points.isNotEmpty())
-            ToolButton("Clear", onClear, Modifier.weight(1f), outlined = true, enabled = slow.points.isNotEmpty())
-            ToolButton("Save", onSave, Modifier.weight(1f), enabled = measurement.ready)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FamilyChip("Metric", !imperial, { onUnits(false) })
-            FamilyChip("Imperial", imperial, { onUnits(true) })
-        }
-        if (note != null) AccuracyNote(note)
-        if (mode == MeasureMode.Area && !measurement.flat) AccuracyNote("These points are not on one flat surface, so the area is approximate.")
-        AccuracyNote(when (mode) {
-            MeasureMode.Distance -> "Aim the circle at a surface and tap Add point for each corner. Each tap adds a segment."
-            MeasureMode.Height -> "First add a point on the floor, then a point at the top."
-            MeasureMode.Area -> "Add the corners of the surface in order, at least three."
-        } + " Phone AR is usually within a few percent at arm's length and worse on shiny, plain or dark surfaces.")
         // Room for the floating button, so it never covers the last lines when scrolled to the end.
         Spacer(Modifier.height(88.dp))
     }

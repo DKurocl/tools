@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -337,7 +338,7 @@ fun FamilyChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
     val paper by animateColorAsState(if (selected) cs.primary else cs.surfaceContainerHighest, if (still) snap() else MaterialTheme.motionScheme.fastEffectsSpec(), label = "Chip surface")
     val ink by animateColorAsState(if (selected) cs.onPrimary else cs.onSurfaceVariant, if (still) snap() else MaterialTheme.motionScheme.fastEffectsSpec(), label = "Chip ink")
     Surface(selected = selected, onClick = { if (!selected) { haptics.tick(); onClick() } }, shape = RoundedCornerShape(corner), color = paper, contentColor = ink,
-        interactionSource = interaction, modifier = modifier.heightIn(min = 48.dp).padding(vertical = 4.dp)) {
+        interactionSource = interaction, modifier = modifier.minimumInteractiveComponentSize()) {
         Row(Modifier.padding(start = if (glyph != null || motion != null) 12.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (motion != null) MotionSymbol(motion, selected, size = 20.dp, color = ink, pressed = pressed)

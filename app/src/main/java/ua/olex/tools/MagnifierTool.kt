@@ -144,22 +144,25 @@ fun MagnifierScreen(
     hasTorch: Boolean, torchOn: Boolean, onTorch: (Boolean) -> Unit, onFilter: (MagnifierFilter) -> Unit, note: String?, onFreeze: () -> Unit, onSave: () -> Unit, onBack: () -> Unit,
 ) {
     PageScaffold("Magnifier", onBack) {
-        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).heightIn(max = 520.dp).clip(RoundedCornerShape(28.dp))) {
-            if (frozen != null) Image(frozen, "Frozen frame", Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(filter.matrix())))
-            else preview()
+        Adaptive(visual = { landscape ->
+            Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) 4f / 3f else 3f / 4f).heightIn(max = 520.dp).clip(RoundedCornerShape(28.dp))) {
+                if (frozen != null) Image(frozen, "Frozen frame", Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(filter.matrix())))
+                else preview()
+            }
+        }) {
+            BigReading(String.format(Locale.US, "%.1f\u00D7", zoom), if (frozen != null) "Frame frozen" else null)
+            if (maxZoom > 1.05f) Slider(value = zoom, onValueChange = onZoom, valueRange = 1f..maxZoom, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (f in MagnifierFilter.entries) FamilyChip(f.label, f == filter, { onFilter(f) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolButton(if (frozen != null) "Resume" else "Freeze", onFreeze, Modifier.weight(1f))
+                if (frozen != null) ToolButton("Save", onSave, Modifier.weight(1f))
+                else if (hasTorch) ToolButton(if (torchOn) "Light off" else "Light on", { onTorch(!torchOn) }, Modifier.weight(1f), outlined = true)
+            }
+            if (note != null) AccuracyNote(note)
+            AccuracyNote("Zoom is the camera's own; past its optical range it is digital and gets softer. Freeze keeps the frame so you can read it without holding still.")
         }
-        BigReading(String.format(Locale.US, "%.1f×", zoom), if (frozen != null) "Frame frozen" else null)
-        if (maxZoom > 1.05f) Slider(value = zoom, onValueChange = onZoom, valueRange = 1f..maxZoom, modifier = Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (f in MagnifierFilter.entries) FamilyChip(f.label, f == filter, { onFilter(f) })
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolButton(if (frozen != null) "Resume" else "Freeze", onFreeze, Modifier.weight(1f))
-            if (frozen != null) ToolButton("Save", onSave, Modifier.weight(1f))
-            else if (hasTorch) ToolButton(if (torchOn) "Light off" else "Light on", { onTorch(!torchOn) }, Modifier.weight(1f), outlined = true)
-        }
-        if (note != null) AccuracyNote(note)
-        AccuracyNote("Zoom is the camera's own; past its optical range it is digital and gets softer. Freeze keeps the frame so you can read it without holding still.")
     }
 }

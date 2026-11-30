@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlin.math.cos
 import kotlin.math.sin
 import ua.olex.family.PageScaffold
@@ -46,20 +47,21 @@ fun AngleScreen(gravity: () -> Vec3, slowGravity: () -> Vec3, zero: Double?, hel
     PageScaffold("Angle", onBack) {
         val absolute = Inclinometer.edge(slowGravity())
         val shown = if (zero == null) absolute else Inclinometer.relative(absolute, zero)
-        Protractor(gravity, zero)
-        BigReading(Format.degrees(shown), if (zero == null) "Slope ${Format.percentSlope(shown)}" else "From zero set at ${Format.degrees(zero)}   Slope ${Format.percentSlope(shown)}")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
-            ToolButton(if (zero == null) "Set zero" else "Clear zero", onZero, Modifier.weight(1f), outlined = zero != null)
+        Adaptive(visual = { Protractor(gravity, zero) }) {
+            BigReading(Format.degrees(shown), if (zero == null) "Slope ${Format.percentSlope(shown)}" else "From zero set at ${Format.degrees(zero)}   Slope ${Format.percentSlope(shown)}")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
+                ToolButton(if (zero == null) "Set zero" else "Clear zero", onZero, Modifier.weight(1f), outlined = zero != null)
+            }
+            AccuracyNote("Lay the long edge of the phone along the surface, screen facing out. Phone sensors are good to about 1\u00B0.")
         }
-        AccuracyNote("Lay the long edge of the phone along the surface, screen facing out. Phone sensors are good to about 1°.")
     }
 }
 
 @Composable
 private fun Protractor(gravity: () -> Vec3, zero: Double?) {
     val cs = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(220.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(220.dp).clearAndSetSemantics { }) {
         val abs = Inclinometer.edge(gravity())
         val shown = if (zero == null) abs else Inclinometer.relative(abs, zero)
         // A half disc opening to the right: 0 degrees is the horizontal baseline, 90 straight up and down.

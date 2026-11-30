@@ -6,6 +6,7 @@ import android.media.AudioTrack
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -79,24 +81,31 @@ fun MetalScreen(state: MetalState, level: () -> Double, tone: Boolean, haptics: 
         if (!state.ready) {
             BigReading("Measuring", "Hold the phone still, away from metal, while it learns the field around it.")
             LinearProgressIndicator(progress = { state.progress.toFloat() }, modifier = Modifier.fillMaxWidth())
+            MetalControls(tone, haptics, onTone, onHaptics, onRecalibrate)
         } else {
-            Gauge(level)
             val r = state.reading!!
-            BigReading(Format.microTesla(r.delta, signed = true), "Field ${Format.microTesla(state.magnitude)}   Baseline ${Format.microTesla(state.baseline)}")
+            Adaptive(visual = { Gauge(level) }) {
+                BigReading(Format.microTesla(r.delta, signed = true), "Field ${Format.microTesla(state.magnitude)}   Baseline ${Format.microTesla(state.baseline)}")
+                MetalControls(tone, haptics, onTone, onHaptics, onRecalibrate)
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
-            SwitchRow(RowPlace(first = true, last = false), "Tone", "Pitch rises as metal gets closer.", tone, onChange = onTone)
-            SwitchRow(RowPlace(first = false, last = true), "Haptics", "Ticks speed up as metal gets closer.", haptics, onChange = onHaptics)
-        }
-        ToolButton("Measure again", onRecalibrate, Modifier.fillMaxWidth(), outlined = true)
-        AccuracyNote("Finds magnetic metal (iron, steel, magnets) close to the phone. It does not see aluminium, copper, gold or plastic.")
     }
+}
+
+@Composable
+private fun ColumnScope.MetalControls(tone: Boolean, haptics: Boolean, onTone: (Boolean) -> Unit, onHaptics: (Boolean) -> Unit, onRecalibrate: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
+        SwitchRow(RowPlace(first = true, last = false), "Tone", "Pitch rises as metal gets closer.", tone, onChange = onTone)
+        SwitchRow(RowPlace(first = false, last = true), "Haptics", "Ticks speed up as metal gets closer.", haptics, onChange = onHaptics)
+    }
+    ToolButton("Measure again", onRecalibrate, Modifier.fillMaxWidth(), outlined = true)
+    AccuracyNote("Finds magnetic metal (iron, steel, magnets) close to the phone. It does not see aluminium, copper, gold or plastic.")
 }
 
 @Composable
 private fun Gauge(level: () -> Double) {
     val cs = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(180.dp).clearAndSetSemantics { }) {
         val l = level().toFloat().coerceIn(0f, 1f)
         val c = Offset(size.width / 2, size.height - 12.dp.toPx())
         val r = minOf(size.width / 2 - 16.dp.toPx(), size.height - 24.dp.toPx())

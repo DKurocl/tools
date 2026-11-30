@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlin.math.hypot
 import kotlinx.coroutines.flow.distinctUntilChanged
 import ua.olex.family.ConnectedChoice
@@ -74,29 +75,29 @@ fun LevelScreen(
     PageScaffold("Level", onBack) {
         ConnectedChoice(listOf("Flat", "Edge"), mode, onMode, Modifier.fillMaxWidth())
         val g = slowGravity()
-        if (mode == 0) {
-            val t = calibration.apply(Level.flat(g))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FlatBubble(gravity, calibration) }
-            BigReading(Format.degrees(t.totalDeg), "Right edge ${Format.signedDegrees(t.rollDeg)}   Top edge ${Format.signedDegrees(t.pitchDeg)}")
-        } else {
-            EdgeBubble(gravity)
-            val a = Level.onEdge(g)
-            BigReading(Format.degrees(kotlin.math.abs(a)), if (kotlin.math.abs(a) < 0.05) "Level" else if (a > 0) "Turn counter-clockwise" else "Turn clockwise")
+        Adaptive(visual = { if (mode == 0) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FlatBubble(gravity, calibration) } else EdgeBubble(gravity) }) {
+            if (mode == 0) {
+                val t = calibration.apply(Level.flat(g))
+                BigReading(Format.degrees(t.totalDeg), "Right edge ${Format.signedDegrees(t.rollDeg)}   Top edge ${Format.signedDegrees(t.pitchDeg)}")
+            } else {
+                val a = Level.onEdge(g)
+                BigReading(Format.degrees(kotlin.math.abs(a)), if (kotlin.math.abs(a) < 0.05) "Level" else if (a > 0) "Turn counter-clockwise" else "Turn clockwise")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
+                if (mode == 0) ToolButton("Calibrate", onCalibrate, Modifier.weight(1f))
+            }
+            if (mode == 0 && calibrated) ToolButton("Reset calibration", onReset, Modifier.fillMaxWidth(), outlined = true)
+            if (note != null) AccuracyNote(note)
+            AccuracyNote("Phone sensors are good to about 1\u00B0. Calibrate on a surface you know is flat to remove the phone's own offset.")
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
-            if (mode == 0) ToolButton("Calibrate", onCalibrate, Modifier.weight(1f))
-        }
-        if (mode == 0 && calibrated) ToolButton("Reset calibration", onReset, Modifier.fillMaxWidth(), outlined = true)
-        if (note != null) AccuracyNote(note)
-        AccuracyNote("Phone sensors are good to about 1°. Calibrate on a surface you know is flat to remove the phone's own offset.")
     }
 }
 
 @Composable
 private fun FlatBubble(gravity: () -> Vec3, calibration: LevelCalibration) {
     val cs = MaterialTheme.colorScheme
-    Canvas(Modifier.size(300.dp)) {
+    Canvas(Modifier.size(300.dp).clearAndSetSemantics { }) {
         val t = calibration.apply(Level.flat(gravity()))
         val r = size.minDimension / 2
         val bubbleR = 30.dp.toPx()
@@ -119,7 +120,7 @@ private fun FlatBubble(gravity: () -> Vec3, calibration: LevelCalibration) {
 @Composable
 private fun EdgeBubble(gravity: () -> Vec3) {
     val cs = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(120.dp).clearAndSetSemantics { }) {
         val a = Level.onEdge(gravity())
         val w = size.width
         val h = 72.dp.toPx()

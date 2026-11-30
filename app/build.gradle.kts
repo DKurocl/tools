@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android)
     alias(libs.plugins.compose)
+    alias(libs.plugins.baselineprofile)
 }
 android {
     namespace = "ua.olex.tools"
@@ -39,6 +40,8 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
+    implementation(libs.profileinstaller)
+    baselineProfile(project(":benchmark"))
     implementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
@@ -47,3 +50,8 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+    filter { include("ua.olex.tools.**") }
+}
