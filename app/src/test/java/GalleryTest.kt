@@ -18,14 +18,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import ua.olex.family.FamilyNavBar
 import ua.olex.family.FamilyTheme
-import ua.olex.family.NavItem
-import ua.olex.family.PageScaffold
-import ua.olex.family.RowPlace
 import ua.olex.family.Surfaces
-import ua.olex.family.SwitchRow
+import ua.olex.tools.math.LevelCalibration
+import ua.olex.tools.math.MetalReading
+import ua.olex.tools.math.Vec3
+import ua.olex.tools.sensors.HeadingSample
 import java.io.File
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The design gate: every screen of the app is rendered here in light, dark and at 200 % font into
@@ -38,12 +39,40 @@ import java.io.File
 class GalleryTest {
     @get:Rule val compose = createComposeRule()
 
+    private fun g(rollDeg: Double, pitchDeg: Double): Vec3 {
+        val r = Math.toRadians(rollDeg); val p = Math.toRadians(pitchDeg)
+        return Vec3(9.81 * sin(r), 9.81 * sin(p), 9.81 * cos(r) * cos(p))
+    }
+
+    private val items = listOf(
+        SensorItem("1|Accelerometer", "LSM6DSV Accelerometer", "Accelerometer, STMicroelectronics"),
+        SensorItem("2|Magnetometer", "AK09918 Magnetometer", "Magnetic field, AKM"),
+        SensorItem("3|Gyroscope", "LSM6DSV Gyroscope", "Gyroscope, STMicroelectronics"),
+        SensorItem("4|Light", "TCS3701 Light", "Light, ams"),
+        SensorItem("5|Proximity", "TCS3701 Proximity", "Proximity, ams"),
+        SensorItem("6|Pressure", "LPS22HH Barometer", "Pressure, STMicroelectronics"),
+    )
+
     private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
-        "home" to {
-            PageScaffold("Home", onBack = null, bottomBar = { FamilyNavBar(listOf(NavItem("Home", "home"), NavItem("Settings", "settings")), 0, {}) }) {
-                SwitchRow(RowPlace.Alone, "Sample setting", "Replace me", true) {}
-            }
+        "home" to { HomeScreen {} },
+        "level-flat" to { LevelScreen(0, {}, { g(2.1, -1.4) }, { g(2.1, -1.4) }, LevelCalibration(), false, false, null, {}, {}, {}, {}) },
+        "level-flat-level" to { LevelScreen(0, {}, { g(0.0, 0.0) }, { g(0.0, 0.0) }, LevelCalibration(), true, true, "Calibrated: this surface now reads 0.0\u00B0.", {}, {}, {}, {}) },
+        "level-edge" to { LevelScreen(1, {}, { Vec3(-1.0, 9.76, 0.0) }, { Vec3(-1.0, 9.76, 0.0) }, LevelCalibration(), false, false, null, {}, {}, {}, {}) },
+        "angle" to { AngleScreen({ Vec3(0.0, 2.9, 9.37) }, { Vec3(0.0, 2.9, 9.37) }, null, false, {}, {}, {}) },
+        "angle-zero" to { AngleScreen({ Vec3(0.0, 2.9, 9.37) }, { Vec3(0.0, 2.9, 9.37) }, 10.0, true, {}, {}, {}) },
+        "compass" to { CompassScreen({ 274.0 }, HeadingSample(274.0, 3, true), NorthMode.Magnetic, {}, {}) },
+        "compass-true-low" to { CompassScreen({ 55.6 }, HeadingSample(48.0, 1, true), NorthMode.True(7.6), {}, {}) },
+        "compass-permission" to { CompassScreen({ 12.0 }, HeadingSample(12.0, 2, false), NorthMode.NeedsPermission, {}, {}) },
+        "light" to { LightScreen(LuxSnapshot(482.0, 310.0, 1260.0), {}, {}) },
+        "light-waiting" to { LightScreen(LuxSnapshot.Empty, {}, {}) },
+        "metal-measuring" to { MetalScreen(MetalState(0.6, Double.NaN, Double.NaN, null), { 0.0 }, true, true, {}, {}, {}, {}) },
+        "metal-found" to { MetalScreen(MetalState(1.0, 46.2, 80.4, MetalReading(80.4, 34.2, 0.57, 1226.0)), { 0.57 }, true, false, {}, {}, {}, {}) },
+        "sensors" to { SensorsScreen(items, {}, {}) },
+        "sensor-detail" to {
+            SensorDetailScreen(SensorDetail("LSM6DSV Accelerometer", listOf("Type" to "Accelerometer", "Vendor" to "STMicroelectronics", "Range" to "78.45 m/s\u00B2",
+                "Resolution" to "0.0023 m/s\u00B2", "Power" to "0.18 mA", "Fastest rate" to "2.5 ms", "Wakes the phone" to "No"), listOf("x", "y", "z"), "m/s\u00B2"), listOf(0.021f, 2.904f, 9.371f), {})
         },
+        "missing-sensor" to { MissingSensor("Level", "gravity") {} },
     )
 
     @Test fun rendersEveryScreen() {

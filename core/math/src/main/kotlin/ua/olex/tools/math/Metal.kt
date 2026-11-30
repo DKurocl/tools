@@ -15,6 +15,9 @@ class MetalDetector(private val baselineSamples: Int = 20, private val fullScale
 
     val isReady get() = seen >= baselineSamples
 
+    /** 0 to 1 while the baseline is being measured. */
+    val progress: Double get() = (seen.toDouble() / baselineSamples).coerceIn(0.0, 1.0)
+
     fun reset() {
         sum = 0.0
         seen = 0

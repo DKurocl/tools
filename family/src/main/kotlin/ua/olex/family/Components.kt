@@ -14,6 +14,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -88,9 +90,29 @@ enum class Accent(val disc: Long, val ink: Long) {
 }
 
 @Composable
-fun AccentDisc(glyph: Glyph, accent: Accent) {
-    Surface(shape = CircleShape, color = Color(accent.disc), modifier = Modifier.size(40.dp)) {
-        Box(contentAlignment = Alignment.Center) { Symbol(glyph, size = 24.dp, color = Color(accent.ink), filled = true) }
+fun AccentDisc(glyph: Glyph, accent: Accent, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    Surface(shape = CircleShape, color = Color(accent.disc), modifier = Modifier.size(size)) {
+        Box(contentAlignment = Alignment.Center) { Symbol(glyph, size = size * 0.6f, color = Color(accent.ink), filled = true) }
+    }
+}
+
+/**
+ * An empty page (nothing here yet, a sensor or permission is missing): a cookie shape with a symbol,
+ * a title, one line and at most one action, centred. Never a list of reasons.
+ */
+@Composable
+fun EmptyState(glyph: Glyph, title: String, line: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(96.dp).background(Surfaces.control, androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
+            Symbol(glyph, size = 40.dp, color = cs.onSurfaceVariant)
+        }
+        Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (action != null && onAction != null) {
+            val haptics = rememberHaptics()
+            androidx.compose.material3.FilledTonalButton(onClick = { haptics.tick(); onAction() }, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text(action) }
+        }
     }
 }
 

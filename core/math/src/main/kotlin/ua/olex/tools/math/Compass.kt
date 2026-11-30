@@ -49,3 +49,31 @@ object Compass {
         return wrap(Math.toDegrees(atan2(s, c)))
     }
 }
+
+/** Orientation from the rotation vector sensor, without Android classes so it is testable on the JVM. */
+object Orientation {
+    /**
+     * Row-major 3x3 matrix (device to world: east, north, up) from the unit quaternion of a rotation
+     * vector sample: x, y, z are the sensor's first three values and [w] the fourth (cos of half the angle).
+     */
+    fun matrix(x: Double, y: Double, z: Double, w: Double): DoubleArray {
+        val n = kotlin.math.sqrt(x * x + y * y + z * z + w * w)
+        require(n > 0.0) { "Zero rotation vector" }
+        val qx = x / n; val qy = y / n; val qz = z / n; val qw = w / n
+        return doubleArrayOf(
+            1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw),
+            2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw),
+            2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy),
+        )
+    }
+
+    /** True when the screen faces mostly up or down, so the top edge is the pointer; else the back of the phone is. */
+    fun isFlat(m: DoubleArray): Boolean = kotlin.math.abs(m[8]) > 0.7
+
+    /** Magnetic heading, 0 to 360: of the top edge when flat, of the back camera direction when upright. */
+    fun heading(m: DoubleArray): Double {
+        require(m.size == 9)
+        val deg = if (isFlat(m)) Math.toDegrees(atan2(m[1], m[4])) else Math.toDegrees(atan2(-m[2], -m[5]))
+        return Compass.wrap(deg)
+    }
+}

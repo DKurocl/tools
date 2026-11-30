@@ -169,3 +169,7 @@ air
 qr_code
 auto_stories
 menu_book
+architecture
+square_foot
+radar
+compass_calibration

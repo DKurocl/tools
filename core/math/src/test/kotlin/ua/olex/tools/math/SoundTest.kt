@@ -97,3 +97,33 @@ class SoundTest {
         assertTrue(s.current.isNaN())
     }
 }
+
+class ToneGeneratorTest {
+    @Test fun frequencyMatchesByZeroCrossings() {
+        val rate = 22_050
+        for (hz in listOf(200.0, 1000.0, 2000.0)) {
+            val buffer = ShortArray(rate)
+            ToneGenerator(rate).fill(buffer, hz, 0.5)
+            var crossings = 0
+            for (i in 1 until buffer.size) if (buffer[i - 1] < 0 && buffer[i] >= 0) crossings++
+            assertEquals("$hz Hz", hz, crossings.toDouble(), 2.0)
+        }
+    }
+
+    @Test fun amplitudeIsRespected() {
+        val buffer = ShortArray(22_050)
+        ToneGenerator(22_050).fill(buffer, 440.0, 0.25)
+        assertEquals(0.25 * Short.MAX_VALUE, buffer.maxOf { it }.toDouble(), 40.0)
+    }
+
+    @Test fun pitchChangesWithoutAClick() {
+        val gen = ToneGenerator(22_050)
+        val a = ShortArray(441)
+        val b = ShortArray(441)
+        gen.fill(a, 300.0, 0.5)
+        gen.fill(b, 1800.0, 0.5)
+        // The largest sample-to-sample step at 1800 Hz is 2 pi f / rate * amplitude; the join must not exceed it.
+        val limit = 2 * PI * 1800.0 / 22_050 * 0.5 * Short.MAX_VALUE * 1.05
+        assertTrue(kotlin.math.abs(b[0] - a.last()).toDouble() <= limit)
+    }
+}

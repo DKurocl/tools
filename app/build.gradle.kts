@@ -27,12 +27,13 @@ android {
     lint {
         warningsAsErrors = true
         // Use the owner's pinned versions and arm64-only device configuration.
-        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "ChromeOsAbiSupport")
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "ChromeOsAbiSupport", "UseKtx")
     }
 }
 dependencies {
     implementation(project(":family"))
-    implementation(project(":core:math"))
+    implementation(project(":core:sensors"))
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.arcore)
     implementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

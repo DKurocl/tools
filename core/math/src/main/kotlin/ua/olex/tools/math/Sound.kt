@@ -124,3 +124,21 @@ class SoundStats(private val seconds: Int = 60) {
         while (history.size > seconds) history.removeFirst()
     }
 }
+
+/** A phase-continuous sine for the metal detector's tone: no click when the pitch changes between buffers. */
+class ToneGenerator(private val sampleRate: Int) {
+    private var phase = 0.0
+
+    /** Fills [buffer] with a sine at [hz] and [amplitude] (0 to 1). */
+    fun fill(buffer: ShortArray, hz: Double, amplitude: Double) {
+        require(amplitude in 0.0..1.0 && hz > 0.0 && hz < sampleRate / 2.0)
+        val step = 2 * PI * hz / sampleRate
+        for (i in buffer.indices) {
+            buffer[i] = (sin(phase) * amplitude * Short.MAX_VALUE).toInt().toShort()
+            phase += step
+            if (phase >= 2 * PI) phase -= 2 * PI
+        }
+    }
+
+    fun reset() { phase = 0.0 }
+}

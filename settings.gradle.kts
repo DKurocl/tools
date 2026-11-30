@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Tools"
-include(":app", ":core:math", ":family")
+include(":app", ":core:math", ":core:sensors", ":family")

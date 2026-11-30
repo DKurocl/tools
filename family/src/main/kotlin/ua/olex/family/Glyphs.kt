@@ -175,5 +175,9 @@ value class Glyph(val codepoint: Int) {
         val QR_CODE = Glyph(0xEF6B)
         val AUTO_STORIES = Glyph(0xE666)
         val MENU_BOOK = Glyph(0xEA19)
+        val ARCHITECTURE = Glyph(0xEA3B)
+        val SQUARE_FOOT = Glyph(0xEA49)
+        val RADAR = Glyph(0xF04E)
+        val COMPASS_CALIBRATION = Glyph(0xE57C)
     }
 }

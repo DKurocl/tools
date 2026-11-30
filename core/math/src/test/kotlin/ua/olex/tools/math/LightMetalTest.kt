@@ -71,4 +71,13 @@ class LightMetalTest {
         assertEquals(70.0, d.baseline, 1e-9)
         assertNotNull(d.add(Vec3(0.0, 0.0, 70.0)))
     }
+
+    @Test fun metalProgressCountsTheBaselineSamples() {
+        val d = MetalDetector(baselineSamples = 4)
+        assertEquals(0.0, d.progress, 0.0)
+        d.add(Vec3(0.0, 0.0, 50.0)); d.add(Vec3(0.0, 0.0, 50.0))
+        assertEquals(0.5, d.progress, 1e-9)
+        d.add(Vec3(0.0, 0.0, 50.0)); d.add(Vec3(0.0, 0.0, 50.0)); d.add(Vec3(0.0, 0.0, 50.0))
+        assertEquals(1.0, d.progress, 0.0)
+    }
 }

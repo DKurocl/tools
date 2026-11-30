@@ -36,10 +36,14 @@ class LevelTest {
         assertEquals(30.0, Level.fromFlat(Vec3(0.0, g * sin(rad(30.0)), g * cos(rad(30.0)))), 1e-9)
     }
 
-    @Test fun edgeAngleIsWrappedToNinetyEachWay() {
-        val cases = mapOf(0.0 to 0.0, 30.0 to 30.0, -30.0 to -30.0, 180.0 to 0.0, 120.0 to -60.0, -120.0 to 60.0, 90.0 to 90.0)
+    @Test fun edgeAngleIsTheNearestEdgeFromHorizontalInAnyOrientation() {
+        // The phone turned clockwise by t from upright: gravity is (-sin t, cos t) in the screen plane.
+        val cases = mapOf(
+            0.0 to 0.0, 30.0 to 30.0, -30.0 to -30.0, 10.0 to 10.0, 44.0 to 44.0, 46.0 to -44.0,
+            90.0 to 0.0, 100.0 to 10.0, -100.0 to -10.0, 180.0 to 0.0, 175.0 to -5.0, 270.0 to 0.0,
+        )
         for ((turn, expected) in cases) {
-            val v = Vec3(g * sin(rad(turn)), g * cos(rad(turn)), 0.0)
+            val v = Vec3(-g * sin(rad(turn)), g * cos(rad(turn)), 0.0)
             assertEquals("turn $turn", expected, Level.onEdge(v), 1e-9)
         }
     }
