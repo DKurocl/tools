@@ -44,9 +44,7 @@ Home is a grid of tool tiles (two columns, large symbols, family colours by tool
 orientation, sound and light, camera). Tap opens the tool full screen; predictive back returns.
 Recently used tools first after the first week, as a quiet reorder, never while the grid is visible.
 
-Exactly the family style in [docs/FAMILY-STYLE.md](docs/FAMILY-STYLE.md). Reuse DKurocl/music code:
-`Family.kt`, `Symbols.kt`, `MotionGlyph.kt` (each tile's symbol plays its own gesture when opened),
-`Theme.kt`, `SplashHandoff.kt`, haptics. Readings use rolling digits (`RollingText` from DKurocl/earbuds).
+Exactly the family style in [docs/FAMILY-STYLE.md](docs/FAMILY-STYLE.md). Build every screen from the `:family` kit. Readings use rolling digits (`RollingText` from DKurocl/earbuds).
 
 Every state designed: sensor missing, low accuracy, permission denied, ARCore missing, camera busy.
 

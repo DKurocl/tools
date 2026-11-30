@@ -18,7 +18,7 @@ flow), so no tool can leak a sensor.
 
 - Copy the pixel-apk skill from DKurocl/pixel-apk into `.agents/skills/pixel-apk/`, scaffold with
   `new_app.py`, package `ua.olex.tools`, modules above, owner's pins, ARCore dependency.
-- Family parts from DKurocl/music.
+- The scaffold already contains the `:family` kit; do not copy parts from other apps.
 - CI: build, tests, lint, R8 release, owner-key signing and certificate check, publish `tools-v<versionCode>`.
 - Done when: CI publishes a signed APK of the empty home grid.
 
