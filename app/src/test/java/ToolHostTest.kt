@@ -43,7 +43,7 @@ class ToolHostTest {
     private fun back() { rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
 
     @Test fun homeListsEveryToolAndRegistersNothing() {
-        for (name in listOf("Level", "Angle", "Compass", "Metal", "Light", "Sensors")) rule.onNodeWithText(name).assertIsDisplayed()
+        for (name in listOf("Measure", "Level", "Angle", "Compass", "Metal", "Light", "Sensors")) rule.onNodeWithText(name).assertIsDisplayed()
         assertTrue("sensors registered on the home grid", shadow.listeners.isEmpty())
     }
 

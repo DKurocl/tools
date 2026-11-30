@@ -35,6 +35,7 @@ fun ToolsApp(services: ToolServices, startRoute: String = "") {
         val home = { route = "" }
         when {
             r == "" -> HomeScreen { route = it.id }
+            r == ToolId.Measure.id -> MeasureTool(services, home)
             r == ToolId.Level.id -> LevelTool(sensors, prefs, home)
             r == ToolId.Angle.id -> AngleTool(sensors, home)
             r == ToolId.Compass.id -> CompassTool(sensors, prefs, home)

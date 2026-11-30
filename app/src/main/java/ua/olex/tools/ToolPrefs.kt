@@ -31,4 +31,9 @@ class ToolPrefs(context: Context) {
     var torchLevel: Int
         get() = p.getInt("torch_level", 0)
         set(v) { p.edit().putInt("torch_level", v).apply() }
+
+    /** Inches and feet instead of centimetres and metres in Measure. */
+    var imperial: Boolean
+        get() = p.getBoolean("imperial", false)
+        set(v) { p.edit().putBoolean("imperial", v).apply() }
 }

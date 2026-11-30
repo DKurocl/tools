@@ -27,6 +27,7 @@ import ua.olex.family.rememberHaptics
 
 /** Every tool on the home grid. Tools that are not built yet are not listed. */
 enum class ToolId(val id: String, val title: String, val summary: String, val glyph: Glyph, val accent: Accent) {
+    Measure("measure", "Measure", "Distance, height and area with AR", Glyph.STRAIGHTEN, Accent.APPS),
     Level("level", "Level", "Bubble level, flat or on its edge", Glyph.ARCHITECTURE, Accent.APPS),
     Angle("angle", "Angle", "Slope of an edge, with a zero", Glyph.SQUARE_FOOT, Accent.APPS),
     Compass("compass", "Compass", "Heading, true north optional", Glyph.EXPLORE, Accent.CONNECTION),

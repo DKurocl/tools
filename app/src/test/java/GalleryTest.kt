@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Paint
 import ua.olex.family.FamilyTheme
 import ua.olex.family.Glyph
 import ua.olex.tools.math.MagnifierFilter
+import ua.olex.tools.math.MeasureMode
+import androidx.compose.foundation.layout.fillMaxSize
 import ua.olex.tools.math.TorchLevels
 import ua.olex.family.Surfaces
 import ua.olex.tools.math.LevelCalibration
@@ -52,6 +54,16 @@ class GalleryTest {
     private fun g(rollDeg: Double, pitchDeg: Double): Vec3 {
         val r = Math.toRadians(rollDeg); val p = Math.toRadians(pitchDeg)
         return Vec3(9.81 * sin(r), 9.81 * sin(p), 9.81 * cos(r) * cos(p))
+    }
+
+    private fun perspective() = FloatArray(16).also { it[0] = 1.6f; it[5] = 1.2f; it[10] = -1.001f; it[11] = -1f; it[14] = -0.1f }
+    private val unit = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
+    private fun ar(vararg p: Vec3, tracking: Boolean = true) = ArSnapshot(tracking, tracking, null, p.toList(), unit, perspective(), 760, 1013)
+
+    @Composable
+    private fun measure(mode: MeasureMode, tracking: Boolean, hint: String?, snapshot: ArSnapshot) {
+        val shot = snapshot.let { ArSnapshot(tracking, tracking, hint, it.points, it.view, it.projection, it.width, it.height) }
+        MeasureScreen({ Box(Modifier.fillMaxSize().background(Color(0xFF6E7681))) }, { shot }, shot, mode, false, null, {}, {}, {}, {}, {}, {}, {})
     }
 
     private val items = listOf(
@@ -83,6 +95,12 @@ class GalleryTest {
                 "Resolution" to "0.0023 m/s\u00B2", "Power" to "0.18 mA", "Fastest rate" to "2.5 ms", "Wakes the phone" to "No"), listOf("x", "y", "z"), "m/s\u00B2"), listOf(0.021f, 2.904f, 9.371f), {})
         },
         "missing-sensor" to { MissingSensor("Level", "gravity") {} },
+        "measure-distance" to { measure(MeasureMode.Distance, true, null, ar(Vec3(-0.35, -0.2, -1.2), Vec3(0.3, -0.15, -1.2), Vec3(0.35, 0.3, -1.4))) },
+        "measure-area" to { measure(MeasureMode.Area, true, null, ar(Vec3(-0.4, -0.4, -1.5), Vec3(0.4, -0.4, -1.5), Vec3(0.4, 0.35, -1.5), Vec3(-0.4, 0.35, -1.5))) },
+        "measure-height" to { measure(MeasureMode.Height, true, null, ar(Vec3(0.1, -0.6, -1.6), Vec3(0.1, 0.5, -1.6))) },
+        "measure-searching" to { measure(MeasureMode.Distance, false, "Move the phone slowly to find surfaces", ar()) },
+        "ar-missing" to { ArUnavailablePage(ArState.NotInstalled) {} },
+        "ar-unsupported" to { ArUnavailablePage(ArState.NotSupported) {} },
         "sound" to { SoundScreen(SoundState(58.0, 54.0, 71.0, List(60) { 52.0 + 8 * sin(it / 5.0) + (it % 7) }), 90, {}, {}, {}) },
         "sound-listening" to { SoundScreen(SoundState.Empty, 90, {}, {}, {}) },
         "sound-failed" to { SoundScreen(SoundState.Empty.copy(failed = true), 90, {}, {}, {}) },
