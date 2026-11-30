@@ -18,7 +18,17 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import ua.olex.family.FamilyTheme
+import ua.olex.family.Glyph
+import ua.olex.tools.math.MagnifierFilter
+import ua.olex.tools.math.TorchLevels
 import ua.olex.family.Surfaces
 import ua.olex.tools.math.LevelCalibration
 import ua.olex.tools.math.MetalReading
@@ -73,6 +83,21 @@ class GalleryTest {
                 "Resolution" to "0.0023 m/s\u00B2", "Power" to "0.18 mA", "Fastest rate" to "2.5 ms", "Wakes the phone" to "No"), listOf("x", "y", "z"), "m/s\u00B2"), listOf(0.021f, 2.904f, 9.371f), {})
         },
         "missing-sensor" to { MissingSensor("Level", "gravity") {} },
+        "sound" to { SoundScreen(SoundState(58.0, 54.0, 71.0, List(60) { 52.0 + 8 * sin(it / 5.0) + (it % 7) }), 90, {}, {}, {}) },
+        "sound-listening" to { SoundScreen(SoundState.Empty, 90, {}, {}, {}) },
+        "sound-failed" to { SoundScreen(SoundState.Empty.copy(failed = true), 90, {}, {}, {}) },
+        "sound-calibration" to { SoundCalibrationScreen(86, {}, {}) },
+        "permission-mic" to { PermissionPage("Sound", Glyph.MIC, "Microphone access", "Sound measures the level around you. The microphone is on only while this page is open, and nothing is recorded or saved.", "Allow", false, {}, {}, {}) },
+        "permission-denied" to { PermissionPage("Magnifier", Glyph.ZOOM_IN, "Camera access", "x", "Allow", true, {}, {}, {}) },
+        "torch-off" to { TorchScreen(false, TorchLevels(5), 3, 0, {}, {}, {}, {}) },
+        "torch-on" to { TorchScreen(true, TorchLevels(5), 4, 0, {}, {}, {}, {}) },
+        "torch-sos" to { TorchScreen(true, TorchLevels(5), 5, 1, {}, {}, {}, {}) },
+        "torch-single" to { TorchScreen(false, TorchLevels(1), 1, 0, {}, {}, {}, {}) },
+        "magnifier" to { MagnifierScreen({ Box(Modifier.fillMaxSize().background(Color(0xFF8A8F98))) }, null, MagnifierFilter.Normal, 8f, 2.5f, {}, true, false, {}, {}, null, {}, {}, {}) },
+        "magnifier-frozen" to {
+            val shot = remember { ImageBitmap(300, 400).also { b -> Canvas(b).drawRect(androidx.compose.ui.geometry.Rect(0f, 0f, 300f, 400f), Paint().apply { color = Color(0xFFDDE3EA) }) } }
+            MagnifierScreen({}, shot, MagnifierFilter.HighContrast, 8f, 4f, {}, true, false, {}, {}, "Saved to Pictures/Tools.", {}, {}, {})
+        },
     )
 
     @Test fun rendersEveryScreen() {

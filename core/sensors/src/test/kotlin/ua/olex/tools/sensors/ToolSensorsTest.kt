@@ -159,3 +159,23 @@ class ToolSensorsTest {
         assertEquals(358.75, out[2], 1e-9) // 355 + 0.25 * 15
     }
 }
+
+class TorchToggleTest {
+    private class Fake(override val maxLevel: Int = 5, override val defaultLevel: Int = 3) : TorchHardware {
+        var state = false; var lit = 0
+        val calls = mutableListOf<String>()
+        override val isOn get() = state
+        override val level get() = if (state) lit else 1
+        override fun on(level: Int) { state = true; lit = level; calls += "on $level" }
+        override fun off() { state = false; calls += "off" }
+        override fun listen(listener: (Boolean, Int) -> Unit) = AutoCloseable { }
+    }
+
+    @org.junit.Test fun toggleSwitchesOnAtTheDefaultLevelThenOff() {
+        val t = Fake()
+        t.toggle()
+        org.junit.Assert.assertEquals(listOf("on 3"), t.calls)
+        t.toggle()
+        org.junit.Assert.assertEquals(listOf("on 3", "off"), t.calls)
+    }
+}

@@ -179,5 +179,11 @@ value class Glyph(val codepoint: Int) {
         val SQUARE_FOOT = Glyph(0xEA49)
         val RADAR = Glyph(0xF04E)
         val COMPASS_CALIBRATION = Glyph(0xE57C)
+        val INVERT_COLORS = Glyph(0xE891)
+        val SAVE_ALT = Glyph(0xF090)
+        val SOS = Glyph(0xEBF7)
+        val FLASHLIGHT_OFF = Glyph(0xF00A)
+        val VIEW_IN_AR = Glyph(0xEFC9)
+        val ADS_CLICK = Glyph(0xE762)
     }
 }

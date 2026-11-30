@@ -173,3 +173,9 @@ architecture
 square_foot
 radar
 compass_calibration
+invert_colors
+save_alt
+sos
+flashlight_off
+view_in_ar
+ads_click

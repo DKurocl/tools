@@ -87,6 +87,13 @@ class AWeighting(private val sampleRate: Double) {
 
     fun reset() = stages.forEach { it.z1 = 0.0; it.z2 = 0.0 }
 
+    /** One sample through the filter, for streaming without allocating. */
+    fun process(x: Double): Double {
+        var v = x
+        for (s in stages) v = s.step(v)
+        return v * scale
+    }
+
     /** Filters [input] and returns the weighted samples. */
     fun filter(input: FloatArray): FloatArray = FloatArray(input.size) { i ->
         var x = input[i].toDouble()
@@ -141,4 +148,75 @@ class ToneGenerator(private val sampleRate: Int) {
     }
 
     fun reset() { phase = 0.0 }
+}
+
+/**
+ * The sound meter's pipeline: 16-bit PCM in, one approximate dB(A) value out per [windowMs] (125 ms is
+ * the "Fast" time weighting of a sound level meter). Samples are A-weighted, squared and averaged;
+ * [offsetDb] turns dB relative to full scale into an approximate level, because phone microphones are
+ * not calibrated. Feed blocks of any size: the window carries over between calls.
+ */
+class SoundMeter(private val sampleRate: Int = 48_000, var offsetDb: Double = 90.0, windowMs: Int = 125) {
+    private val filter = AWeighting(sampleRate.toDouble())
+    private val window = sampleRate * windowMs / 1000
+    private var sumSquares = 0.0
+    private var count = 0
+
+    fun reset() { filter.reset(); sumSquares = 0.0; count = 0 }
+
+    /** Returns the levels of every window completed by this block, oldest first. */
+    fun add(pcm: ShortArray, length: Int = pcm.size): List<Double> {
+        var out: MutableList<Double>? = null
+        for (i in 0 until length) {
+            val w = filter.process(pcm[i] / 32768.0)
+            sumSquares += w * w
+            if (++count == window) {
+                val level = 10 * log10(maxOf(sumSquares / count, 1e-24)) + offsetDb
+                (out ?: mutableListOf<Double>().also { out = it }).add(level)
+                sumSquares = 0.0
+                count = 0
+            }
+        }
+        return out ?: emptyList()
+    }
+}
+
+/**
+ * What the sound page shows over a session: the latest window, the energy average (Leq) and maximum
+ * of everything since the start, and one value per second for the last [graphSeconds] seconds.
+ */
+class SoundSession(private val windowsPerSecond: Int = 8, private val graphSeconds: Int = 60) {
+    private val history = ArrayDeque<Double>()
+    private var energy = 0.0
+    private var count = 0
+    private var secondEnergy = 0.0
+    private var secondCount = 0
+
+    var current = Double.NaN
+        private set
+    var max = Double.NEGATIVE_INFINITY
+        private set
+
+    val average: Double get() = if (count == 0) Double.NaN else 10 * log10(energy / count)
+
+    /** Oldest first, one entry per completed second. */
+    val graph: List<Double> get() = history.toList()
+
+    fun add(db: Double) {
+        current = db
+        if (db > max) max = db
+        val e = 10.0.pow(db / 10)
+        energy += e; count++
+        secondEnergy += e; secondCount++
+        if (secondCount == windowsPerSecond) {
+            history.addLast(10 * log10(secondEnergy / secondCount))
+            while (history.size > graphSeconds) history.removeFirst()
+            secondEnergy = 0.0; secondCount = 0
+        }
+    }
+
+    fun reset() {
+        history.clear(); energy = 0.0; count = 0; secondEnergy = 0.0; secondCount = 0
+        current = Double.NaN; max = Double.NEGATIVE_INFINITY
+    }
 }

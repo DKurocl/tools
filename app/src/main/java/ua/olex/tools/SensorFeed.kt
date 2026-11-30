@@ -6,15 +6,14 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
-import ua.olex.tools.sensors.ToolSensors
 
 /**
  * A sensor as two states. [raw] follows every event and is only to be read in a draw phase (a Canvas
@@ -22,7 +21,7 @@ import ua.olex.tools.sensors.ToolSensors
  * and is what text shows. The flow is collected only while the screen is started, so leaving the
  * screen or the app unregisters the sensor.
  */
-class SensorFeed<T>(val raw: State<T>, val slow: State<T>)
+class SensorFeed<T>(val raw: State<T>, val slow: State<T>, val error: State<Throwable?> = mutableStateOf(null))
 
 @OptIn(FlowPreview::class)
 @Composable
@@ -30,18 +29,14 @@ fun <T> rememberFeed(flow: Flow<T>, initial: T, sampleMs: Long = 100): SensorFee
     val owner = LocalLifecycleOwner.current
     val raw = remember { mutableStateOf(initial) }
     val slow = remember { mutableStateOf(initial) }
+    val error = remember { mutableStateOf<Throwable?>(null) }
     LaunchedEffect(flow, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            launch { flow.collect { raw.value = it } }
+            error.value = null
+            // A sensor that cannot be opened is a state the screen can show, not a crash.
+            launch { try { flow.collect { raw.value = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { error.value = e } }
             launch { snapshotFlow { raw.value }.sample(sampleMs).collect { slow.value = it } }
         }
     }
-    return remember(raw, slow) { SensorFeed(raw, slow) }
-}
-
-/** The sensors of this phone, created once per activity. */
-@Composable
-fun rememberToolSensors(): ToolSensors {
-    val context = LocalContext.current
-    return remember(context) { ToolSensors(context.getSystemService(android.hardware.SensorManager::class.java)) }
+    return remember(raw, slow, error) { SensorFeed(raw, slow, error) }
 }

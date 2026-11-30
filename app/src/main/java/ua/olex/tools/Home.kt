@@ -31,7 +31,10 @@ enum class ToolId(val id: String, val title: String, val summary: String, val gl
     Angle("angle", "Angle", "Slope of an edge, with a zero", Glyph.SQUARE_FOOT, Accent.APPS),
     Compass("compass", "Compass", "Heading, true north optional", Glyph.EXPLORE, Accent.CONNECTION),
     Metal("metal", "Metal", "Finds iron and steel nearby", Glyph.RADAR, Accent.CONNECTION),
+    Sound("sound", "Sound", "Approximate dB(A), 60 second graph", Glyph.MIC, Accent.STORAGE),
     Light("light", "Light", "Lux, average and peak", Glyph.LIGHT_MODE, Accent.STORAGE),
+    Torch("torch", "Torch", "Real brightness steps, SOS", Glyph.FLASHLIGHT_ON, Accent.DISPLAY),
+    Magnifier("magnifier", "Magnifier", "Zoom, freeze, high contrast", Glyph.ZOOM_IN, Accent.DISPLAY),
     Sensors("sensors", "Sensors", "Every sensor with live values", Glyph.SENSORS, Accent.SYSTEM),
 }
 

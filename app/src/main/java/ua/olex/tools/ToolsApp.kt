@@ -9,18 +9,21 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import ua.olex.tools.sensors.ToolSensors
 
 /**
  * The route is one saved string: "" is the home grid, a tool's id opens it, "sensor:<id>" opens a
  * sensor's page. Moving between places is a short fade with the page easing in; Back returns up one level.
  */
 @Composable
-fun ToolsApp(sensors: ToolSensors, prefs: ToolPrefs) {
-    var route by rememberSaveable { mutableStateOf("") }
+fun ToolsApp(services: ToolServices, startRoute: String = "") {
+    val sensors = services.sensors
+    val prefs = services.prefs
+    var route by rememberSaveable { mutableStateOf(startRoute) }
     val motion = MaterialTheme.motionScheme
     val effects = motion.defaultEffectsSpec<Float>()
     val fastEffects = motion.fastEffectsSpec<Float>()
@@ -37,6 +40,13 @@ fun ToolsApp(sensors: ToolSensors, prefs: ToolPrefs) {
             r == ToolId.Compass.id -> CompassTool(sensors, prefs, home)
             r == ToolId.Light.id -> LightTool(sensors, home)
             r == ToolId.Metal.id -> MetalTool(sensors, prefs, home)
+            r == ToolId.Sound.id -> SoundTool(services, onCalibrate = { route = "sound:calibration" }, onBack = home)
+            r == "sound:calibration" -> {
+                var offset by remember { mutableIntStateOf(prefs.soundOffset) }
+                SoundCalibrationScreen(offset, { offset = it; prefs.soundOffset = it }, onBack = { route = ToolId.Sound.id })
+            }
+            r == ToolId.Torch.id -> TorchTool(services, home)
+            r == ToolId.Magnifier.id -> MagnifierTool(services, home)
             r == ToolId.Sensors.id -> SensorsTool(sensors, onOpen = { route = "sensor:$it" }, onBack = home)
             r.startsWith("sensor:") -> SensorDetailTool(sensors, r.removePrefix("sensor:"), onBack = { route = ToolId.Sensors.id })
             else -> HomeScreen { route = it.id }

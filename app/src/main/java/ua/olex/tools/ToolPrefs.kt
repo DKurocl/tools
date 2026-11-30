@@ -22,4 +22,13 @@ class ToolPrefs(context: Context) {
     var metalHaptics: Boolean
         get() = p.getBoolean("metal_haptics", true)
         set(v) { p.edit().putBoolean("metal_haptics", v).apply() }
+
+    /** Added to dB relative to full scale to get the approximate dB(A) the sound page shows. */
+    var soundOffset: Int
+        get() = p.getInt("sound_offset", 90)
+        set(v) { p.edit().putInt("sound_offset", v).apply() }
+
+    var torchLevel: Int
+        get() = p.getInt("torch_level", 0)
+        set(v) { p.edit().putInt("torch_level", v).apply() }
 }

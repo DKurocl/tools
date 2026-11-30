@@ -127,3 +127,53 @@ class ToneGeneratorTest {
         assertTrue(kotlin.math.abs(b[0] - a.last()).toDouble() <= limit)
     }
 }
+
+class SoundMeterTest {
+    private fun pcm(hz: Double, amplitude: Double, seconds: Double = 1.0, rate: Int = 48_000) =
+        ShortArray((rate * seconds).toInt()) { (amplitude * Short.MAX_VALUE * sin(2 * PI * hz * it / rate)).toInt().toShort() }
+
+    private fun run(meter: SoundMeter, samples: ShortArray, chunk: Int): List<Double> {
+        val out = mutableListOf<Double>()
+        var i = 0
+        while (i < samples.size) { val n = minOf(chunk, samples.size - i); out += meter.add(samples.copyOfRange(i, i + n)); i += n }
+        return out
+    }
+
+    @Test fun oneSecondGivesEightWindowsWhateverTheBlockSize() {
+        for (chunk in listOf(441, 4800, 1000, 48_000)) {
+            val levels = run(SoundMeter(), pcm(1000.0, 0.1), chunk)
+            assertEquals("chunk $chunk", 8, levels.size)
+        }
+    }
+
+    @Test fun aThousandHertzSineReadsItsDbfsPlusTheOffset() {
+        // 1 kHz is the A-weighting's reference: amplitude 0.1 is -23.01 dBFS.
+        val levels = run(SoundMeter(offsetDb = 90.0), pcm(1000.0, 0.1), 4800)
+        for (level in levels.drop(2)) assertEquals(66.99, level, 0.15)
+    }
+
+    @Test fun lowFrequenciesAreWeightedDown() {
+        val flat = run(SoundMeter(offsetDb = 0.0), pcm(1000.0, 0.5), 4800).drop(2).average()
+        val low = run(SoundMeter(offsetDb = 0.0), pcm(100.0, 0.5), 4800).drop(2).average()
+        // A-weighting at 100 Hz is -19.1 dB relative to 1 kHz.
+        assertEquals(-19.1, low - flat, 0.6)
+    }
+
+    @Test fun silenceStaysAtTheFloor() {
+        val levels = SoundMeter(offsetDb = 0.0).add(ShortArray(48_000))
+        assertEquals(8, levels.size)
+        for (l in levels) assertEquals(-240.0, l, 1e-6)
+    }
+
+    @Test fun theOffsetMovesEveryLevelEqually() {
+        val a = run(SoundMeter(offsetDb = 80.0), pcm(1000.0, 0.2), 4800)
+        val b = run(SoundMeter(offsetDb = 95.0), pcm(1000.0, 0.2), 4800)
+        for (i in a.indices) assertEquals(15.0, b[i] - a[i], 1e-9)
+    }
+
+    @Test fun louderSoundsReadHigher() {
+        val levels = listOf(0.01, 0.1, 0.5).map { run(SoundMeter(), pcm(1000.0, it), 4800).last() }
+        assertTrue(levels[0] < levels[1] && levels[1] < levels[2])
+        assertEquals(20.0, levels[1] - levels[0], 0.3)
+    }
+}
