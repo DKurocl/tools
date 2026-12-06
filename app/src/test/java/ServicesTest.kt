@@ -177,7 +177,14 @@ class ServicesTest {
         rule.onNodeWithText("Resume").performClick()
         waitFor { camera.opened.get() == 2 }
         rule.onNodeWithContentDescription("Frozen frame").assertDoesNotExist()
-        assertTrue(java.io.File(app.cacheDir, "magnifier").listFiles().orEmpty().isEmpty())
+        val directory = java.io.File(app.cacheDir, "magnifier")
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+        rule.onNodeWithText("Freeze").performClick()
+        waitFor { camera.closed.get() == 2 }
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Tools").assertExists()
+        assertEquals("Back must not reopen the camera during the exit animation", 2, camera.opened.get())
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
     }
 
     @Test fun magnifierWithoutPermissionShowsOnePageAndOpensNothing() {

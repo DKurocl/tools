@@ -109,15 +109,15 @@ internal fun Bitmap.filtered(filter: MagnifierFilter): Bitmap {
 }
 
 @Composable
-internal fun MagnifierTool(services: ToolServices, frames: FrozenFrames, frameId: String?, onFrozen: (String) -> Unit, clearFrame: () -> Unit, onBack: () -> Unit) {
+internal fun MagnifierTool(services: ToolServices, active: Boolean, frames: FrozenFrames, frameId: String?, onFrozen: (String) -> Unit, clearFrame: () -> Unit, onBack: () -> Unit) {
     PermissionGate(Manifest.permission.CAMERA, "Magnifier", Glyph.ZOOM_IN, "Camera access",
         "The magnifier shows what the back camera sees, larger. The camera is on only while this page is open, and a frozen frame stays private until you tap Save.", onBack = onBack) {
-        MagnifierLive(services, frames, frameId, onFrozen, clearFrame, onBack)
+        MagnifierLive(services, active, frames, frameId, onFrozen, clearFrame, onBack)
     }
 }
 
 @Composable
-private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId: String?, onFrozen: (String) -> Unit, clearFrame: () -> Unit, onBack: () -> Unit) {
+private fun MagnifierLive(services: ToolServices, active: Boolean, frames: FrozenFrames, frameId: String?, onFrozen: (String) -> Unit, clearFrame: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
@@ -141,7 +141,7 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
         CameraUnavailable({ failed = false; attempt++ }, onBack)
         return
     }
-    if (frameId == null) DisposableEffect(owner, services.camera, attempt) {
+    if (active && frameId == null) DisposableEffect(owner, services.camera, attempt) {
         val handle = services.camera.open(owner, view.surfaceProvider, { failed = true }) { controls = it }
         onDispose { handle.close(); controls = null }
     }

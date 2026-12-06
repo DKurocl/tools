@@ -49,7 +49,7 @@ fun ToolsApp(services: ToolServices, startRoute: String = "") {
                 SoundCalibrationScreen(offset, { offset = it; prefs.soundOffset = it }, onBack = { route = ToolId.Sound.id })
             }
             r == ToolId.Torch.id -> TorchTool(services, home)
-            r == ToolId.Magnifier.id -> MagnifierTool(services, frames, frameId, { frameId = it }, clearFrame, back)
+            r == ToolId.Magnifier.id -> MagnifierTool(services, current == r, frames, frameId, { frameId = it }, clearFrame, back)
             r == ToolId.Sensors.id -> SensorsTool(sensors, onOpen = { route = "sensor:$it" }, onBack = home)
             r.startsWith("sensor:") -> SensorDetailTool(sensors, r.removePrefix("sensor:"), onBack = { route = ToolId.Sensors.id })
             else -> HomeScreen { route = it.id }
