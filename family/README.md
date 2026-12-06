@@ -2,10 +2,10 @@
 
 One Android library: theme (`FamilyTheme`, Google Sans Flex, wallpaper colours, `Surfaces`), the page
 (`PageScaffold`, `FamilyTopBar`), rows and switches (`FamilyRow`, `SwitchRow`, `PixelSwitch`,
-`MainSwitchBar`, `ChoicePage`, `AccentDisc`, `EntryIcon`), choices (`FamilyChip`, `ConnectedChoice`),
+`MainSwitchBar`, `ChoicePage`, `AccentDisc`, `EntryIcon`), choices (`FamilyChip`, `ConnectedChoice`), buttons (`FamilyButton`),
 the bottom bar (`FamilyNavBar`) with icons that morph (`MorphSymbol`, `MorphIcons`), the main action
 (`FamilyFab`), symbols (`Symbol`, `Glyph`), numbers (`RollingNumber`), haptics (`Haptics`), the start
-(`SplashHandoff`), status cards (`HeroCard`, `StatTile`, `Status`) and hierarchical navigation
+(`SplashHandoff`), status cards (`HeroCard`, `StatTile`, `StatGrid`, `Status`) and hierarchical navigation
 (`PageHost`). The rules for using them are in `docs/FAMILY-STYLE.md`.
 
 On screens with a FAB, put `MessageBar(messages) { FamilyNavBar(...) }` in the scaffold's bottom

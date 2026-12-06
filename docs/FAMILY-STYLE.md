@@ -52,7 +52,7 @@ Not used: large titles under the bar, centred titles, bare back arrows, differen
 | The one on/off a whole page depends on | `MainSwitchBar` at the top of that page |
 | One of a few options in settings | A row whose summary is the current option; tapping opens **its own page of radio rows** (`ChoicePage`). Picking only marks it; the page closes with Back, never by itself |
 | A list of options in a dialog in the middle of the screen | Avoid; the owner dislikes it. Only for a rare confirmation with 2 choices |
-| A mode of the content being viewed (Today, Week, Month; 2 to 4 short labels) | Connected button group (`ConnectedChoice`, M3 Expressive) |
+| A mode of the content being viewed (Today, Week, Month; 2 to 4 short labels) | Connected button group (`ConnectedChoice`, M3 Expressive); the options not chosen sit on the control tone so the group shows on the light page |
 | A filter of a feed or a mood (any number, may scroll) | `FamilyChip`: a pill that squares when chosen; symbols play their gesture (`MotionSymbol` / `MorphSymbol`) |
 | A number | A slider on its own page, with the number rolling above it (`RollingNumber`) |
 | Search | A filled pill search field, with a mic when voice is supported |
@@ -76,8 +76,9 @@ Not used: large titles under the bar, centred titles, bare back arrows, differen
 
 ## 6. Buttons and the main action
 
-- Buttons are the Expressive ones (`ButtonDefaults.shapes()`): round, squaring a little while pressed.
-  Primary filled, secondary tonal, third outlined, low text. A button with an icon is 52 dp tall.
+- Buttons are `FamilyButton` (`ButtonKind` PRIMARY, TONAL, OUTLINED, TEXT): the Expressive ones, round, squaring a little while pressed,
+  with the family tick. Primary filled, secondary tonal, third outlined, low text. A button with a symbol is 52 dp tall.
+  Never `Button(...)` written in a screen: the shape, the press and the haptic come from the one part.
 - **FAB** (`FamilyFab`): only on a page with one clear main action. Extended, icon and a short word, bottom
   right above the bar or the mini player. It collapses to the icon while the page scrolls down and
   expands when it scrolls up. Never over content or other controls. No main action: no FAB. Never a
@@ -140,3 +141,5 @@ container transform for cards (Clock grows an alarm card in place in about 300 m
 Use `HeroCard` for the current state and `StatTile` for a labelled reading. Use `Status.good()`,
 `Status.warn()` and `Status.bad()` for semantic status colours, with a visible description and the matching ink.
 Use `PageHost` for a hierarchy with predictive Back and saved state. Route keys must have stable, unique string forms.
+Use `StatGrid` for several labelled readings on one page: `StatTile`s two to a row, 2 dp apart, 28 dp corners outside the grid and 4 dp between tiles,
+a lone last tile spanning the width. Never build a row of tiles by hand.

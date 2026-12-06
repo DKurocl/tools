@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ua.olex.family.Accent
 import ua.olex.family.AccentDisc
+import ua.olex.family.ButtonKind
 import ua.olex.family.EntryIcon
+import ua.olex.family.FamilyButton
 import ua.olex.family.FamilyFab
 import ua.olex.family.FamilyNavBar
 import ua.olex.family.FamilyRow
@@ -44,6 +46,7 @@ import ua.olex.family.NavItem
 import ua.olex.family.PixelSwitch
 import ua.olex.family.RollingNumber
 import ua.olex.family.RowPlace
+import ua.olex.family.StatGrid
 import ua.olex.family.Surfaces
 import ua.olex.family.cardPress
 import ua.olex.family.fabScroll
@@ -86,6 +89,10 @@ fun round2Topics(): List<Topic> {
     return listOf(
         Topic("r2.status", cat, "Status cards and their detail page", listOf(
             Variant("Open a status card, change its state and go back") { _ -> StatusPageDemo() },
+        )),
+        Topic("r2.button", cat, "One button for every screen, and the grid of readings", listOf(
+            Variant("FamilyButton: four weights, with and without a symbol (52 dp with one)") { _ -> ButtonsDemo() },
+            Variant("StatGrid: an even count, an odd count, one tile in alert") { _ -> StatGridDemo() },
         )),
         Topic("r2.nav", cat, "Bottom bar: does it behave like the updated Google Play bar?", listOf(
             Variant("Full width, 3 tabs") { _ -> NavDemo(three, false) },
@@ -151,6 +158,34 @@ fun round2Topics(): List<Topic> {
             },
         )),
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ButtonsDemo() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FamilyButton("Primary", {}, kind = ButtonKind.PRIMARY)
+            FamilyButton("Tonal", {})
+            FamilyButton("Outlined", {}, kind = ButtonKind.OUTLINED)
+            FamilyButton("Text", {}, kind = ButtonKind.TEXT)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FamilyButton("Play", {}, kind = ButtonKind.PRIMARY, glyph = Glyph.PLAY_ARROW)
+            FamilyButton("Shuffle", {}, glyph = Glyph.SHUFFLE)
+            FamilyButton("Reset", {}, kind = ButtonKind.OUTLINED, glyph = Glyph.REFRESH)
+            FamilyButton("Off", {}, enabled = false)
+        }
+    }
+}
+
+@Composable
+private fun StatGridDemo() {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        StatGrid("Average" to "42 lx", "Peak" to "380 lx", "Samples" to "1 204", "Since" to "12:04")
+        StatGrid("Voltage" to "4.21 V", "Current" to "-420 mA", "Cycles" to "212")
+        StatGrid("Temperature" to "47 \u00B0C", "Health" to "Overheating", alert = "Health")
+    }
 }
 
 @Composable

@@ -116,10 +116,7 @@ fun EmptyState(glyph: Glyph, title: String, line: String, modifier: Modifier = M
         }
         Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(line, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        if (action != null && onAction != null) {
-            val haptics = rememberHaptics()
-            androidx.compose.material3.FilledTonalButton(onClick = { haptics.tick(); onAction() }, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text(action) }
-        }
+        if (action != null && onAction != null) FamilyButton(action, onAction)
     }
 }
 
@@ -473,13 +470,19 @@ fun Modifier.cardPress(depth: Float = 0.96f): Modifier {
 }
 
 
-/** 2 to 4 short options for the mode of the content being viewed (Today, Week, Month) as one connected button group; the chosen one fills and rounds fully. */
+/**
+ * 2 to 4 short options for the mode of the content being viewed (Today, Week, Month) as one connected button group; the chosen one fills and rounds fully.
+ * The options not chosen sit on the control tone ([Surfaces.control]), because Material's own unchosen tone is the page's tone in the light theme
+ * and the group would vanish there.
+ */
 @Composable
 fun ConnectedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
+    val colors = androidx.compose.material3.ToggleButtonDefaults.colors(containerColor = Surfaces.control)
     Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { i, text ->
             androidx.compose.material3.ToggleButton(checked = i == selected, onCheckedChange = { if (i != selected) { haptics.tick(); onSelect(i) } },
+                colors = colors,
                 shapes = when (i) {
                     0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
