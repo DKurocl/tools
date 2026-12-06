@@ -267,6 +267,8 @@ private fun InstrumentControlsDemo() {
             val reading = if (on) "${level.toInt()} of 5" else "Off"
             ua.olex.family.FamilyReading(reading, if (on) "Lamp on" else "Lamp off", good = on)
             ua.olex.family.FamilySlider("Brightness", reading, level, { level = it }, range = 1f..5f, steps = 3)
+            var filter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            ua.olex.family.ConnectedChoice(listOf("Normal", "High contrast", "Inverted"), filter, { filter = it })
             ua.olex.family.FamilyButton("Back", { open = false })
         }
     }

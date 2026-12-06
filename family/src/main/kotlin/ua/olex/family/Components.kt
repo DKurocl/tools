@@ -311,7 +311,7 @@ fun PageScaffold(
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // The top bar below applies the status bar inset itself; Scaffold must not also put it in the content padding, or every page gets
     // a status bar high gap above its title.
-    val dockAction = fab != null && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1f
+    val dockAction = fab != null
     androidx.compose.material3.Scaffold(modifier = modifier, containerColor = Surfaces.page, bottomBar = {
         if (dockAction) Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.End) {
             floatingActionButton()
@@ -491,7 +491,7 @@ fun ConnectedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Uni
     val style = MaterialTheme.typography.labelLarge
     val option: @Composable (Int, String, Modifier) -> Unit = { i, text, segment ->
         androidx.compose.material3.ToggleButton(checked = i == selected, onCheckedChange = { if (i != selected) { haptics.tick(); onSelect(i) } },
-            colors = colors,
+            colors = colors, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
             shapes = when (i) {
                 0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
                 options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -502,15 +502,18 @@ fun ConnectedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Uni
     }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.selectableGroup()) {
         val cellWidth = (maxWidth - spacing * (options.size - 1).coerceAtLeast(0)) / options.size.coerceAtLeast(1)
-        val padding = androidx.compose.material3.ButtonDefaults.ContentPadding
+        val padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
         val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
         val textWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
             (cellWidth - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)).roundToPx()
         }
         val stack = options.any { label -> measurer.measure(label, style, softWrap = false).size.width > textWidth }
-        if (stack) Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-            options.forEachIndexed { i, label -> option(i, label, Modifier.fillMaxWidth()) }
-        } else Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        if (stack) FamilyGroup(null, options.mapIndexed { i, label ->
+            { place -> FamilyRow(place, label, null, selected = i == selected, highlighted = i == selected,
+                leading = { RadioButton(selected = i == selected, onClick = null) }) {
+                if (i != selected) { haptics.tick(); onSelect(i) }
+            } }
+        }) else Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
             options.forEachIndexed { i, label -> option(i, label, Modifier.weight(1f)) }
         }
     }
