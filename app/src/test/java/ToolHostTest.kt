@@ -94,6 +94,24 @@ class ToolHostTest {
         assertTrue(shadow.listeners.isEmpty())
     }
 
+    @Test fun cancellingPredictiveBackKeepsTheSensorDetail() {
+        add(Sensor.TYPE_LIGHT, "Test ambient light")
+        rule.onNodeWithText("Sensors").performClick()
+        rule.onNodeWithText("Test ambient light").performClick()
+        rule.activityRule.scenario.onActivity {
+            val event = androidx.activity.BackEventCompat(0f, 200f, 0.45f, androidx.activity.BackEventCompat.EDGE_LEFT)
+            it.onBackPressedDispatcher.dispatchOnBackStarted(event)
+            it.onBackPressedDispatcher.dispatchOnBackProgressed(event)
+        }
+        rule.waitForIdle()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Live values").assertExists()
+        back()
+        rule.onNodeWithText("Sensors").assertExists()
+        assertTrue(shadow.listeners.isEmpty())
+    }
+
     @Test fun theSensorsListRegistersOnlyTheSensorWhosePageIsOpen() {
         val accel = add(Sensor.TYPE_ACCELEROMETER, "Test accelerometer")
         add(Sensor.TYPE_LIGHT, "Test light")
