@@ -21,6 +21,6 @@ internal class FrozenFrames(context: Context) {
         }
     }
 
-    fun read(id: String): Bitmap? = file(id).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }
+    fun read(id: String): Bitmap? = file(id).takeIf { it.isFile }?.inputStream()?.use { BitmapFactory.decodeStream(it) }
     fun remove(id: String) { file(id).delete() }
 }
