@@ -28,7 +28,7 @@ module; never write a second version of a row, a switch, a bar or an icon.
 `FamilyTopBar` / `PageScaffold`. Left-aligned title; a round tonal back button on every page that is
 not a root page (none on roots); actions in the same tonal circles, 8 dp apart; the overflow menu
 may be a bare icon. Same height, sizes, type and tones on every screen; the bar never changes size
-while the page scrolls. Predictive Back works through the page's BackHandler.
+while the page scrolls. PageHost handles predictive Back. Set `android:enableOnBackInvokedCallback="true"` on the application so Android 13 to 15 deliver gesture progress and cancellation.
 Not used: large titles under the bar, centred titles, bare back arrows, different title sizes.
 
 ## 3. Settings: the hierarchy decides the icon
