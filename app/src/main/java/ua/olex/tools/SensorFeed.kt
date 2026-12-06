@@ -40,3 +40,14 @@ fun <T> rememberFeed(flow: Flow<T>, initial: T, sampleMs: Long = 100): SensorFee
     }
     return remember(raw, slow, error) { SensorFeed(raw, slow, error) }
 }
+
+/** Three doubles are small enough for activity saved state and do not restart a held sensor reading. */
+private val heldVectorSaver = androidx.compose.runtime.saveable.Saver<ua.olex.tools.math.Vec3?, DoubleArray>(
+    save = { it?.let { v -> doubleArrayOf(v.x, v.y, v.z) } },
+    restore = { ua.olex.tools.math.Vec3(it[0], it[1], it[2]) },
+)
+
+@Composable
+internal fun rememberHeldVector() = androidx.compose.runtime.saveable.rememberSaveable(stateSaver = heldVectorSaver) {
+    mutableStateOf<ua.olex.tools.math.Vec3?>(null)
+}

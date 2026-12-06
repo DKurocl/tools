@@ -17,10 +17,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
+import ua.olex.family.ButtonKind
+import ua.olex.family.FamilyButton
+import ua.olex.family.FamilyReading
 import ua.olex.family.PageScaffold
 import ua.olex.family.rememberHaptics
 import ua.olex.tools.math.Inclinometer
@@ -31,8 +34,8 @@ import ua.olex.tools.sensors.ToolSensors
 fun AngleTool(sensors: ToolSensors, onBack: () -> Unit) {
     if (!sensors.hasGravity) { MissingSensor("Angle", "gravity", onBack); return }
     val feed = rememberFeed(remember(sensors) { sensors.gravity() }, Vec3(0.0, 9.81, 0.0))
-    var zero by remember { mutableStateOf<Double?>(null) }
-    var held by remember { mutableStateOf<Vec3?>(null) }
+    var zero by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Double?>(null) }
+    var held by rememberHeldVector()
     val haptics = rememberHaptics()
     AngleScreen(
         gravity = { held ?: feed.raw.value }, slowGravity = { held ?: feed.slow.value }, zero = zero, held = held != null,
@@ -48,10 +51,10 @@ fun AngleScreen(gravity: () -> Vec3, slowGravity: () -> Vec3, zero: Double?, hel
         val absolute = Inclinometer.edge(slowGravity())
         val shown = if (zero == null) absolute else Inclinometer.relative(absolute, zero)
         Adaptive(visual = { Protractor(gravity, zero) }) {
-            BigReading(Format.degrees(shown), if (zero == null) "Slope ${Format.percentSlope(shown)}" else "From zero set at ${Format.degrees(zero)}   Slope ${Format.percentSlope(shown)}")
+            FamilyReading(Format.degrees(shown), if (zero == null) "Slope ${Format.percentSlope(shown)}" else "From zero set at ${Format.degrees(zero)}   Slope ${Format.percentSlope(shown)}")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
-                ToolButton(if (zero == null) "Set zero" else "Clear zero", onZero, Modifier.weight(1f), outlined = zero != null)
+                FamilyButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
+                FamilyButton(if (zero == null) "Set zero" else "Clear zero", onZero, Modifier.weight(1f), kind = if (zero != null) ButtonKind.OUTLINED else ButtonKind.TONAL)
             }
             AccuracyNote("Lay the long edge of the phone along the surface, screen facing out. Phone sensors are good to about 1\u00B0.")
         }
