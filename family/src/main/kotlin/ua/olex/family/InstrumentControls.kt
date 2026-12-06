@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -40,21 +41,25 @@ fun DestinationTile(title: String, summary: String, glyph: Glyph, accent: Accent
 
 /** A live value with one spoken reading. Long values and words reflow at the user's font size. */
 @Composable
-fun FamilyReading(value: String, caption: String?, modifier: Modifier = Modifier) {
-    val style = MaterialTheme.typography.displayLarge
+fun FamilyReading(value: String, caption: String?, modifier: Modifier = Modifier, good: Boolean = false) {
+    val type = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
-    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (measurer.measure(value, style, softWrap = false).size.width <= constraints.maxWidth && value.any { it.isDigit() }) {
-                RollingNumber(value, style, color = MaterialTheme.colorScheme.onSurface)
-            } else {
-                Text(value, style = style, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { contentDescription = value })
+    val tone = if (good) Status.good() else null
+    val ink = tone?.ink ?: MaterialTheme.colorScheme.onSurface
+    HeroCard(modifier, container = tone?.paper ?: Surfaces.card) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val style = listOf(type.displayLarge, type.displaySmall, type.headlineMedium).firstOrNull {
+                    measurer.measure(value, it, softWrap = false).size.width <= constraints.maxWidth
+                }
+                if (style != null && value.any { it.isDigit() }) RollingNumber(value, style, color = ink)
+                else Text(value, style = style ?: type.titleLarge, color = ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = value })
             }
+            if (caption != null) Text(caption, style = type.bodyLarge,
+                color = tone?.ink ?: MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
-        if (caption != null) Text(caption, style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 

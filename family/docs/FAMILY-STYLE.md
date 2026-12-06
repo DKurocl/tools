@@ -149,3 +149,5 @@ a lone last tile spanning the width. Never build a row of tiles by hand.
 Use `DestinationTile` for a tool or section in a grid, `FamilyReading` for a primary live value and
 its caption, `FamilySlider` for a named setting with a spoken value, and `FamilyIconSwitch` for a
 large primary on/off action. Readings reflow when rolling digits would exceed the available width.
+
+FamilyReading uses a HeroCard. Pass good with a spoken status such as Level. ConnectedChoice stacks labels when equal-width segments would split them. PageScaffold docks a supplied FAB at enlarged font sizes so it cannot cover another control.

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -310,7 +311,13 @@ fun PageScaffold(
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // The top bar below applies the status bar inset itself; Scaffold must not also put it in the content padding, or every page gets
     // a status bar high gap above its title.
-    androidx.compose.material3.Scaffold(modifier = modifier, containerColor = Surfaces.page, bottomBar = bottomBar, floatingActionButton = floatingActionButton,
+    val dockAction = fab != null && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1f
+    androidx.compose.material3.Scaffold(modifier = modifier, containerColor = Surfaces.page, bottomBar = {
+        if (dockAction) Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.End) {
+            floatingActionButton()
+            bottomBar()
+        } else bottomBar()
+    }, floatingActionButton = { if (!dockAction) floatingActionButton() },
         contentWindowInsets = androidx.compose.material3.ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.statusBars)) { insets ->
         Column(Modifier.padding(insets).fillMaxSize().graphicsLayer {
             val p = arrive.value
@@ -479,17 +486,32 @@ fun Modifier.cardPress(depth: Float = 0.96f): Modifier {
 fun ConnectedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
     val colors = androidx.compose.material3.ToggleButtonDefaults.colors(containerColor = Surfaces.control)
-    Row(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { i, text ->
-            androidx.compose.material3.ToggleButton(checked = i == selected, onCheckedChange = { if (i != selected) { haptics.tick(); onSelect(i) } },
-                colors = colors,
-                shapes = when (i) {
-                    0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
-                }, modifier = Modifier.weight(1f).semantics { role = Role.RadioButton; this.selected = i == selected }) {
-                Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
+    val spacing = androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val option: @Composable (Int, String, Modifier) -> Unit = { i, text, segment ->
+        androidx.compose.material3.ToggleButton(checked = i == selected, onCheckedChange = { if (i != selected) { haptics.tick(); onSelect(i) } },
+            colors = colors,
+            shapes = when (i) {
+                0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
+                options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }, modifier = segment.semantics { role = Role.RadioButton; this.selected = i == selected }) {
+            Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.selectableGroup()) {
+        val cellWidth = (maxWidth - spacing * (options.size - 1).coerceAtLeast(0)) / options.size.coerceAtLeast(1)
+        val padding = androidx.compose.material3.ButtonDefaults.ContentPadding
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val textWidth = with(androidx.compose.ui.platform.LocalDensity.current) {
+            (cellWidth - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)).roundToPx()
+        }
+        val stack = options.any { label -> measurer.measure(label, style, softWrap = false).size.width > textWidth }
+        if (stack) Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            options.forEachIndexed { i, label -> option(i, label, Modifier.fillMaxWidth()) }
+        } else Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+            options.forEachIndexed { i, label -> option(i, label, Modifier.weight(1f)) }
         }
     }
 }

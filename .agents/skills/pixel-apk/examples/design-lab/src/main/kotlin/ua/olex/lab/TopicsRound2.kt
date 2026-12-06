@@ -265,7 +265,7 @@ private fun InstrumentControlsDemo() {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ua.olex.family.FamilyIconSwitch("Lamp", on, Glyph.LIGHT_MODE, { on = !on })
             val reading = if (on) "${level.toInt()} of 5" else "Off"
-            ua.olex.family.FamilyReading(reading, "Brightness")
+            ua.olex.family.FamilyReading(reading, if (on) "Lamp on" else "Lamp off", good = on)
             ua.olex.family.FamilySlider("Brightness", reading, level, { level = it }, range = 1f..5f, steps = 3)
             ua.olex.family.FamilyButton("Back", { open = false })
         }

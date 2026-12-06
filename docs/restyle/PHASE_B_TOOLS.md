@@ -31,3 +31,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `Home.kt`. Build the home grid with shared destination tiles.
 - `ToolsApp.kt`, `MainActivity.kt`, `MagnifierTool.kt`, `FrozenFrames.kt`, `ServicesTest.kt`. Restore the private magnifier frame and navigate with PageHost.
 - `GalleryTest.kt`, `LandscapeGalleryTest.kt`, `Screens.kt`. Render permission errors and long sensor names in the galleries.
+- Ядро a0c4f3a синхронізоване. check_family.py повернув Already up to date. У маніфестах APK v8 та CI 47650060431 різняться лише versionCode та versionName (8 і 9). VIBRATE був у v8. Мережевих дозволів немає.
