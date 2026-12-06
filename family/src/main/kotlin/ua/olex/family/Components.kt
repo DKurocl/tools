@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package ua.olex.family
 
@@ -15,17 +15,21 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -48,6 +52,8 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -166,35 +172,45 @@ fun FamilyRow(
     enabled: Boolean = true, danger: Boolean = false, leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null, toggle: Boolean? = null, selected: Boolean? = null,
     interaction: MutableInteractionSource = remember { MutableInteractionSource() },
+    /** A long press (for rows that can be selected, such as files). With it the row also reports its [highlighted] state as selected. */
+    onLongClick: (() -> Unit)? = null,
+    /** The row is part of a selection: it takes the container tone instead of the card tone. */
+    highlighted: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val still = decorationOff
+    val enter = if (still) snap<Float>() else MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val exit = if (still) snap<Float>() else MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val outer = UiTokens.outerCorner; val inner = UiTokens.innerCorner
     val shape = RoundedCornerShape(if (place.first) outer else inner, if (place.first) outer else inner, if (place.last) outer else inner, if (place.last) outer else inner)
     val semantics = Modifier.semantics {
         when {
             toggle != null -> { role = Role.Switch; toggleableState = ToggleableState(toggle) }
             selected != null -> { role = Role.RadioButton; this.selected = selected }
+            onLongClick != null -> this.selected = highlighted
         }
     }
+    val paper by animateColorAsState(if (highlighted) cs.secondaryContainer else Surfaces.card, if (still) snap() else MaterialTheme.motionScheme.fastEffectsSpec(), label = "Row tone")
     val content: @Composable () -> Unit = {
         Row(Modifier.heightIn(min = UiTokens.rowMinHeight).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             leading?.invoke()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) cs.error else cs.onSurface)
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) cs.error else if (highlighted) cs.onSecondaryContainer else if (!enabled) cs.onSurfaceVariant else cs.onSurface)
                 if (summary != null) AnimatedContent(summary, label = "Row summary", transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) }) {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = if (highlighted) cs.onSecondaryContainer else if (!enabled) cs.outline else cs.onSurfaceVariant)
                 }
             }
             trailing?.invoke()
         }
     }
-    if (onClick != null) Surface(onClick = onClick, enabled = enabled, shape = shape, color = Surfaces.card, interactionSource = interaction,
+    if (onClick != null && onLongClick != null) Surface(shape = shape, color = paper, modifier = modifier.fillMaxWidth().then(semantics)) {
+        Box(Modifier.combinedClickable(enabled = enabled, interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick, onLongClick = onLongClick)) { content() }
+    }
+    else if (onClick != null) Surface(onClick = onClick, enabled = enabled, shape = shape, color = paper, interactionSource = interaction,
         modifier = modifier.fillMaxWidth().then(semantics), content = content)
-    else Surface(shape = shape, color = Surfaces.card, modifier = modifier.fillMaxWidth().then(semantics), content = content)
+    else Surface(shape = shape, color = paper, modifier = modifier.fillMaxWidth().then(semantics), content = content)
 }
 
 /** The bare light-grey icon of an entry that opens a sub-page one level below the top: no container, no colour. */
@@ -219,31 +235,19 @@ fun SwitchRow(place: RowPlace, title: String, summary: String?, checked: Boolean
 @Composable
 fun ChoicePage(title: String, options: List<String>, selected: Int, onDismiss: () -> Unit, footer: String? = null, onSelect: (Int) -> Unit) {
     val haptics = rememberHaptics()
-    val body: @Composable () -> Unit = {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalIconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.size(48.dp).semantics { contentDescription = "Back" }) { Symbol(Glyph.ARROW_BACK) }
-                    Text(title, style = MaterialTheme.typography.headlineSmall)
+    // A page like every other (top bar, Back, the page's arrival), not a dialog: Back moves between pages the same way everywhere.
+    PageScaffold(title, onBack = onDismiss) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
+            options.forEachIndexed { i, label ->
+                FamilyRow(RowPlace(i == 0, i == options.lastIndex), label, null, selected = i == selected,
+                    leading = { RadioButton(selected = i == selected, onClick = null) }) {
+                    if (i != selected) { haptics.tick(); onSelect(i) }
                 }
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
-                    options.forEachIndexed { i, label ->
-                        FamilyRow(RowPlace(i == 0, i == options.lastIndex), label, null, selected = i == selected,
-                            leading = { RadioButton(selected = i == selected, onClick = null) }) {
-                            if (i != selected) { haptics.tick(); onSelect(i) }
-                        }
-                    }
-                }
-                if (footer != null) Text(footer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp))
             }
         }
+        if (footer != null) Text(footer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp))
     }
-    if (LocalInline.current) body()
-    else androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { body() }
 }
 
 /** Builds a group of rows that know their place in it, for groups whose rows are decided at runtime. */
@@ -259,18 +263,23 @@ fun FamilyGroup(title: String?, rows: List<@Composable (RowPlace) -> Unit>, modi
 }
 
 /**
- * The one top bar of every page in every owner app: left-aligned 28 sp Google Sans Flex Medium title,
+ * The one top bar of every page in every owner app: left-aligned 22 sp title, as Clock names its tabs and Settings its pages,
  * a round tonal back button (none on a root page), actions in the same tonal circles and an optional
  * [overflow] that may be bare. Same height, sizes and tones everywhere; it never changes size while
  * the page scrolls. System Back works through Predictive Back (the page's own BackHandler).
  */
 @Composable
-fun FamilyTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, overflow: (() -> Unit)? = null) {
+fun FamilyTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, overflow: (() -> Unit)? = null, subtitle: String? = null) {
     Row(modifier.fillMaxWidth().padding(horizontal = UiTokens.pageGutter).heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (onBack != null) HeaderAction(Glyph.ARROW_BACK, "Back", onBack)
-        Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f),
-            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Normal),
+                maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1f) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // A line of context under the title (where and when), as Pixel's Weather names the place under its title.
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
         if (overflow != null) androidx.compose.material3.IconButton(onClick = overflow, modifier = Modifier.size(48.dp).semantics { contentDescription = "More options" }) { Symbol(Glyph.MORE_VERT) }
     }
@@ -280,17 +289,97 @@ fun FamilyTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modi
 @Composable
 fun PageScaffold(
     title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, overflow: (() -> Unit)? = null,
-    bottomBar: @Composable () -> Unit = {}, floatingActionButton: @Composable () -> Unit = {}, fab: FabState? = null, content: @Composable ColumnScope.() -> Unit,
+    bottomBar: @Composable () -> Unit = {}, floatingActionButton: @Composable () -> Unit = {}, fab: FabState? = null,
+    /** False for a page whose content scrolls by itself (a lazy list): the page then gives it the room left and does not scroll. */
+    scroll: Boolean = true,
+    /** Pull down to refresh, as Google's apps do, instead of a refresh button. [busy] is the work it started still running. */
+    onRefresh: (() -> Unit)? = null, busy: Boolean = false,
+    /** A line of context under the title; only a root page has one. */
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (onBack != null) androidx.activity.compose.BackHandler(onBack = onBack)
-    androidx.compose.material3.Scaffold(modifier = modifier, containerColor = Surfaces.page, bottomBar = bottomBar, floatingActionButton = floatingActionButton) { insets ->
-        Column(Modifier.padding(insets).fillMaxSize()) {
-            FamilyTopBar(title, onBack, Modifier.statusBarsPadding().padding(top = 4.dp), actions, overflow)
-            Column(Modifier.weight(1f).let { if (fab != null) it.fabScroll(fab) else it }.verticalScroll(rememberScrollState()).padding(horizontal = UiTokens.pageGutter, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    if (onBack != null && !LocalBackHost.current) androidx.activity.compose.BackHandler(onBack = onBack)
+    // How the page arrives, as Google's apps move (measured on Clock and Settings): a tab page is there at once, a page deeper in comes
+    // from 48 dp toward the end and fades in with its travel nearly done in 100 ms, and the page you come back to fades in. Read once.
+    val asked = LocalPageEnter.current
+    val enter = remember { asked ?: if (onBack != null) PageEnter.FORWARD else PageEnter.THROUGH }
+    val still = decorationOff
+    val arrive = remember { androidx.compose.animation.core.Animatable(if (still || enter == PageEnter.NONE || enter == PageEnter.THROUGH) 1f else 0f) }
+    LaunchedEffect(still) {
+        if (still) arrive.snapTo(1f)
+        else arrive.animateTo(1f, androidx.compose.animation.core.tween(FamilyMotion.pageTravel, easing = FamilyMotion.decelerate))
+    }
+    val shift = with(androidx.compose.ui.platform.LocalDensity.current) { FamilyMotion.pageOffset.toPx() }
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    // The top bar below applies the status bar inset itself; Scaffold must not also put it in the content padding, or every page gets
+    // a status bar high gap above its title.
+    androidx.compose.material3.Scaffold(modifier = modifier, containerColor = Surfaces.page, bottomBar = bottomBar, floatingActionButton = floatingActionButton,
+        contentWindowInsets = androidx.compose.material3.ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.statusBars)) { insets ->
+        Column(Modifier.padding(insets).fillMaxSize().graphicsLayer {
+            val p = arrive.value
+            alpha = (p * 1.6f).coerceIn(0f, 1f)
+            if (enter == PageEnter.FORWARD) translationX = (1f - p) * shift * (if (rtl) -1f else 1f)
+        }) {
+            FamilyTopBar(title, onBack, Modifier.statusBarsPadding().padding(top = 4.dp), actions, overflow, subtitle)
+            val page: @Composable (Modifier) -> Unit = { m ->
+                Column(m.let { if (fab != null) it.fabScroll(fab) else it }.let { if (scroll) it.verticalScroll(rememberScrollState()) else it }
+                    .padding(horizontal = UiTokens.pageGutter, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+            }
+            if (onRefresh == null) page(Modifier.weight(1f))
+            else {
+                // The indicator shows only for a pull, never for the app's own background checks, and stays at least a moment,
+                // so a check that answers at once still reads as done rather than as a flicker.
+                var pulled by remember { mutableStateOf(false) }
+                val busyNow by rememberUpdatedState(busy)
+                val haptics = rememberHaptics()
+                LaunchedEffect(pulled) {
+                    if (!pulled) return@LaunchedEffect
+                    kotlinx.coroutines.delay(700)
+                    var waited = 0
+                    while (busyNow && waited < 8000) { kotlinx.coroutines.delay(100); waited += 100 }
+                    pulled = false
+                }
+                val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+                androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = pulled, onRefresh = { haptics.tick(); pulled = true; onRefresh() }, state = state,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    indicator = { androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.LoadingIndicator(state = state, isRefreshing = pulled, modifier = Modifier.align(Alignment.TopCenter)) },
+                ) { page(Modifier.fillMaxSize()) }
+            }
         }
     }
 }
+
+/**
+ * What a [ConnectedChoice] above it shows, switched as Google's apps switch views: the new view slides in a little from the side
+ * of the chosen option and fades in while the old one leaves the other way, and the height follows on a spring.
+ */
+@Composable
+fun ChoiceContent(index: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.(Int) -> Unit) {
+    val still = decorationOff
+    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    val size = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
+    // Material's shared axis timing: the old view is gone in 90 ms, then the new one fades in, so the two never show over each other.
+    val fadeIn = FamilyMotion.choiceIn
+    val fadeOut = FamilyMotion.choiceOut
+    androidx.compose.animation.AnimatedContent(index, modifier, label = "Choice content", transitionSpec = {
+        if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+        else {
+            val forward = targetState > initialState
+            (androidx.compose.animation.slideInHorizontally(slide) { w -> (if (forward) w else -w) / 8 } + androidx.compose.animation.fadeIn(fadeIn)) togetherWith
+                (androidx.compose.animation.slideOutHorizontally(slide) { w -> (if (forward) -w else w) / 8 } + androidx.compose.animation.fadeOut(fadeOut)) using
+                androidx.compose.animation.SizeTransform(clip = false) { _, _ -> size }
+        }
+    }) { shown -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content(shown) } }
+}
+
+/** How a [PageScaffold] arrives: at once (a tab, THROUGH kept for old callers), from the end (deeper), fading in (back), or at once. */
+enum class PageEnter { THROUGH, FORWARD, BACK, NONE }
+
+/** Set by an app's navigation for the page it is about to show; without it a page with a back arrow comes from the end, any other fades through. */
+/** True when the app itself handles Back for its pages (with the predictive animation), so a page registers no handler of its own. */
+val LocalBackHost = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+val LocalPageEnter = androidx.compose.runtime.staticCompositionLocalOf<PageEnter?> { null }
 
 /** A top bar action: its own tonal circle, 48 dp, that rounds toward a square while pressed. */
 @Composable
@@ -305,14 +394,15 @@ fun HeaderAction(glyph: Glyph, description: String, onClick: () -> Unit, filled:
 fun RollingNumber(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified, spacing: Float = -0.02f, tabular: Boolean = false) {
     val spatial = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val still = LocalPowerSave.current
+    val still = decorationOff
     val base = style.copy(letterSpacing = (spacing * (if (style.fontSize.isSp) style.fontSize.value else 16f)).sp, fontFeatureSettings = if (tabular) "tnum" else null, color = if (color != Color.Unspecified) color else style.color)
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
         text.forEachIndexed { i, ch ->
             key(text.length - i) {
                 AnimatedContent(ch, label = "Digit", transitionSpec = {
                     val up = targetState > initialState
-                    if (still || !initialState.isDigit() || !targetState.isDigit()) fadeIn(effects) togetherWith fadeOut(effects)
+                    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else if (!initialState.isDigit() || !targetState.isDigit()) fadeIn(effects) togetherWith fadeOut(effects)
                     else (slideInVertically(spatial) { h -> if (up) h else -h } + fadeIn(effects)) togetherWith
                         (slideOutVertically(spatial) { h -> if (up) -h else h } + fadeOut(effects)) using SizeTransform(clip = true)
                 }) { c -> Text(c.toString(), style = base, maxLines = 1, softWrap = false) }
@@ -329,7 +419,7 @@ fun RollingNumber(text: String, style: TextStyle, modifier: Modifier = Modifier,
 @Composable
 fun FamilyChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, glyph: Glyph? = null, motion: MotionGlyph? = null) {
     val cs = MaterialTheme.colorScheme
-    val still = LocalPowerSave.current
+    val still = decorationOff
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -373,10 +463,10 @@ fun MainSwitchBar(title: String, checked: Boolean, enabled: Boolean = true, onCh
  */
 @Composable
 fun Modifier.cardPress(depth: Float = 0.96f): Modifier {
-    if (LocalPowerSave.current) return this
+    if (decorationOff) return this
     var down by remember { mutableStateOf(false) }
     val scale by androidx.compose.animation.core.animateFloatAsState(if (down) depth else 1f,
-        if (down) androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 1400f) else androidx.compose.animation.core.spring(dampingRatio = 0.66f, stiffness = 380f), label = "card press")
+        if (down) FamilyMotion.cardDown else FamilyMotion.cardUp, label = "card press")
     return this.pointerInput(Unit) {
         awaitEachGesture { awaitFirstDown(requireUnconsumed = false); down = true; try { waitForUpOrCancellation() } finally { down = false } }
     }.graphicsLayer { scaleX = scale; scaleY = scale }
@@ -394,7 +484,9 @@ fun ConnectedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Uni
                     0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
-                }, modifier = Modifier.weight(1f).semantics { role = Role.RadioButton }) { Text(text, maxLines = 1) }
+                }, modifier = Modifier.weight(1f).semantics { role = Role.RadioButton; this.selected = i == selected }) {
+                Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }

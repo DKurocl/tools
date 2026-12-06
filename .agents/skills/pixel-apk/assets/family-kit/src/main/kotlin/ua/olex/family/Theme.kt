@@ -68,19 +68,50 @@ fun familyTypography(round: Float = 0f): Typography = Typography().let { t ->
 @Composable
 fun FamilyTheme(round: Float = 0f, motion: MotionScheme = MotionScheme.expressive(), dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val colors = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    // Robolectric's wallpaper palette has the wrong tones (its containers come out mid-grey, where a Pixel's are light in the
+    // light theme), so a render would judge colours that no phone shows. Renders take Material's own expressive scheme instead:
+    // the same tone structure as the wallpaper's, only another hue. A phone always gets the wallpaper's colours.
+    val renders = android.os.Build.FINGERPRINT == "robolectric"
+    val colors = when {
+        renders -> if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.expressiveLightColorScheme()
+        dark -> dynamicDarkColorScheme(context)
+        else -> dynamicLightColorScheme(context)
+    }
     val typography = androidx.compose.runtime.remember(round) { familyTypography(round) }
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = motion, typography = typography) {
-        CompositionLocalProvider(LocalPowerSave provides rememberPowerSave(), content = content)
+        CompositionLocalProvider(LocalFamilyDark provides dark, LocalPowerSave provides rememberPowerSave(),
+            LocalAnimationsDisabled provides rememberAnimationsDisabled(), content = content)
     }
+}
+
+internal val LocalFamilyDark = androidx.compose.runtime.compositionLocalOf { false }
+private val LocalAnimationsDisabled = androidx.compose.runtime.compositionLocalOf { false }
+
+internal val decorationOff: Boolean
+    @Composable get() = LocalPowerSave.current || LocalAnimationsDisabled.current
+
+@Composable
+private fun rememberAnimationsDisabled(): Boolean {
+    val context = LocalContext.current
+    var disabled by remember { mutableStateOf(!android.animation.ValueAnimator.areAnimatorsEnabled()) }
+    DisposableEffect(context) {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { disabled = !android.animation.ValueAnimator.areAnimatorsEnabled() }
+        }
+        context.contentResolver.registerContentObserver(android.provider.Settings.Global.getUriFor(
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        observer.onChange(false)
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    return disabled
 }
 
 /** The three tones of the family: the page, a row or card on it, a control on a row. */
 object Surfaces {
     // The owner's pick, closest to Android's Settings: in dark, a low page under the brightest rows; in light, a grey page under white rows.
-    val page: Color @Composable get() = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer
-    val card: Color @Composable get() = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceBright
-    val control: Color @Composable get() = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest
+    val page: Color @Composable get() = if (LocalFamilyDark.current) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer
+    val card: Color @Composable get() = if (LocalFamilyDark.current) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceBright
+    val control: Color @Composable get() = if (LocalFamilyDark.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest
 }
 
 object UiTokens {

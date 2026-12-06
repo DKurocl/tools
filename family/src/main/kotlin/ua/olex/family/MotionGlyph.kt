@@ -70,7 +70,7 @@ internal fun bump(t: Float, from: Float, to: Float) = sin(PI * seg(t, from, to))
 internal fun springIn(p: Float): Float = if (p <= 0f) 0f else if (p >= 1f) 1f else (1f - exp(-5.2f * p) * cos(2f * PI.toFloat() * 1.1f * p))
 /** A swing that dies away: [cycles] there-and-backs, ending at rest. */
 internal fun wobble(p: Float, cycles: Float): Float = if (p <= 0f || p >= 1f) 0f else exp(-3.6f * p) * sin(2f * PI.toFloat() * cycles * p) * (1f - p)
-internal val anticipate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+internal val anticipate = FamilyMotion.accelerate
 
 /**
  * The gesture of part [index] of [glyph] at time [t] (0 to 1). Parts are the font's contours, in
@@ -285,11 +285,11 @@ fun MotionSymbol(
     glyph: MotionGlyph, active: Boolean, modifier: Modifier = Modifier, size: Dp = 24.dp,
     color: Color = LocalContentColor.current, pressed: Boolean = false, fillWhenActive: Boolean = true,
 ) {
-    val still = LocalPowerSave.current
+    val still = decorationOff
     val fill by animateFloatAsState(if (active && fillWhenActive) 1f else 0f,
-        if (still) snap() else tween(if (active) 320 else 200, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)), label = "Symbol fill")
+        if (still) snap() else tween(if (active) FamilyMotion.symbolFill else FamilyMotion.symbolUnfill, easing = FamilyMotion.decelerate), label = "Symbol fill")
     val push by animateFloatAsState(if (pressed && !still) 1f else 0f,
-        if (pressed) tween(90) else androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 700f), label = "Symbol press")
+        if (still) snap() else if (pressed) tween(FamilyMotion.symbolPress) else FamilyMotion.symbolRelease, label = "Symbol press")
     val time = remember { Animatable(1f) }
     var seen by remember { mutableStateOf(active) }
     LaunchedEffect(active, still) {

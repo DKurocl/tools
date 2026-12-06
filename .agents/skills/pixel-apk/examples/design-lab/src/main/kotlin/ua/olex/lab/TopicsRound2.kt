@@ -84,6 +84,9 @@ private fun CardPressDemo(damping: Float, stiffness: Float) {
 fun round2Topics(): List<Topic> {
     val cat = "Round 2: the new parts"
     return listOf(
+        Topic("r2.status", cat, "Status cards and their detail page", listOf(
+            Variant("Open a status card, change its state and go back") { _ -> StatusPageDemo() },
+        )),
         Topic("r2.nav", cat, "Bottom bar: does it behave like the updated Google Play bar?", listOf(
             Variant("Full width, 3 tabs") { _ -> NavDemo(three, false) },
             Variant("Floating, 3 tabs") { _ -> NavDemo(three, true) },
@@ -182,6 +185,32 @@ fun MorphGallery(verdict: Verdict) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPageDemo() {
+    var place by remember { mutableStateOf<String?>(null) }
+    var severity by remember { mutableStateOf(0) }
+    val labels = listOf("Good", "Partial", "Attention")
+    ua.olex.family.PageHost(place, { null }, { if (it == null) 0 else 1 }, { place = null },
+        Modifier.fillMaxWidth().height(300.dp)) { shown ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val tone = when (severity) {
+                0 -> ua.olex.family.Status.good()
+                1 -> ua.olex.family.Status.warn()
+                else -> ua.olex.family.Status.bad()
+            }
+            ua.olex.family.HeroCard(container = tone.paper) {
+                Text(labels[severity], color = tone.ink)
+                ua.olex.family.StatTile("Readings", "12", rolling = true)
+            }
+            if (shown == null) FamilyRow(RowPlace.Alone, "Status details", labels[severity]) { place = "details" }
+            else {
+                ua.olex.family.ConnectedChoice(labels, severity, { severity = it })
+                FamilyRow(RowPlace.Alone, "Back", null) { place = null }
             }
         }
     }

@@ -2,9 +2,20 @@ package ua.olex.family
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,12 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -51,23 +56,21 @@ data class NavItem(val label: String, val icon: MorphIcon) {
     constructor(label: String, iconName: String) : this(label, MorphIcons.of(iconName))
 }
 
-private val decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private val accelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-
 /**
- * The bottom bar, as the updated Google Play bar behaves (the owner's spec):
- *  - a press starts a translucent neutral ripple in the shape of the pill, spreading from the touch point, over a grey underlay;
- *  - the icon and label change colour at once; the coloured indicator then grows from the centre over
- *    the grey underlay, which fades; the previous tab's pill shrinks to its centre and goes. Pills never slide;
- *  - each icon morphs by itself ([MorphSymbol]); icon centres and text stay still;
- *  - 300 to 400 ms in all, interruptible, no jumps when tabs are switched quickly.
+ * The bottom bar, as Google Clock draws it on the owner's Pixel (measured frame by frame, 120 Hz; numbers in references/google-motion.md):
+ *  - 64 dp of bar plus the gesture inset; a 56 x 32 dp pill 6 dp from the top; 24 dp Material Symbols Outlined icon; an 11 sp label;
+ *  - on the tap the ink of both tabs (icon fill, icon and label colour) changes in one frame; no haptic;
+ *  - about 28 ms later the new pill shows at the icon's width, fades in over 40 ms and grows sideways to 56 dp by about 170 ms;
+ *    the old pill fades in about 40 ms, narrowing only a tenth; pills never slide;
+ *  - the platform ripple (with its sparkle) spreads in the full 56 x 32 pill shape, over the pill as it grows; no grey underlay;
+ *  - a few icons then make one calm move of their own ([MorphIcons]); interruptible, no jumps when tabs are switched quickly.
  * [floating] draws the same bar as a floating pill instead of a full-width bar.
  */
 @Composable
 fun FamilyNavBar(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, floating: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val tabs: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(Modifier.fillMaxWidth().selectableGroup().heightIn(min = 64.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.SpaceEvenly) {
             items.forEachIndexed { i, item -> NavTab(item, selected == i, { onSelect(i) }, Modifier.weight(1f)) }
         }
     }
@@ -79,62 +82,75 @@ fun FamilyNavBar(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, f
 @Composable
 private fun NavTab(item: NavItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
-    val haptics = rememberHaptics()
-    val selectedNow by rememberUpdatedState(selected)
+    // No haptic on a tab change: Google's bars give none.
     val clickNow by rememberUpdatedState(onClick)
-    val still = LocalPowerSave.current
-    val indicator = remember { Animatable(if (selected) 1f else 0f) }
-    val underlay = remember { Animatable(0f) }
-    val ripple = remember { Animatable(0f) }
-    val rippleAlpha = remember { Animatable(0f) }
-    var pressX by remember { mutableFloatStateOf(0f) }
-    var tabWidth by remember { mutableFloatStateOf(1f) }
-    // One source of truth: whether a finger is down on this tab. The underlay and the ripple follow it
-    // (and the selection) through effects, so nothing imperative can leave a grey pill burning.
-    var pressed by remember { mutableStateOf(false) }
-    LaunchedEffect(selected) {
-        if (still) { indicator.snapTo(if (selected) 1f else 0f); return@LaunchedEffect }
-        if (selected) indicator.animateTo(1f, tween(360, easing = decelerate)) else indicator.animateTo(0f, tween(240, easing = accelerate))
+    val still = decorationOff
+    val press = remember { MutableInteractionSource() }
+    // The pill's width (0 = the icon's own width, 1 = 56 dp) and its opacity, each on its own clock.
+    val width = remember { Animatable(if (selected) 1f else 0f) }
+    val alpha = remember { Animatable(if (selected) 1f else 0f) }
+    var previous by remember { mutableStateOf(selected) }
+    LaunchedEffect(selected, still) {
+        val changed = previous != selected
+        previous = selected
+        if (still) { width.snapTo(if (selected) 1f else 0f); alpha.snapTo(if (selected) 1f else 0f); return@LaunchedEffect }
+        if (!changed) return@LaunchedEffect
+        if (selected) {
+            // Measured frame by frame on Clock (120 Hz): the ink changes at once; about 28 ms later the new pill shows at about the icon's width
+            // and full height, fades in over 40 ms while it grows sideways to 56 dp, done at about 170 ms (a least-squares fit gives a spring of
+            // stiffness 2200, damping 1.2, from 12 dp, 30 ms late).
+            // The effect starts a frame after the ink changes and an animation shows its first step a frame after it starts, so 12 ms here
+            // lands the first visible pill at about +26 ms on a 120 Hz screen, as on Clock.
+            if (alpha.value <= 0f) width.snapTo(0f)
+            delay(FamilyMotion.pillEnterDelay)
+            launch { alpha.animateTo(1f, tween(FamilyMotion.pillFade, easing = LinearEasing)) }
+            width.animateTo(1f, FamilyMotion.pillSpring)
+        } else {
+            // The old pill keeps its width for about 20 ms (6 ms here plus the effect's own frame), then fades in about 40 ms, narrowing only a tenth.
+            delay(FamilyMotion.pillExitDelay)
+            alpha.animateTo(0f, tween(FamilyMotion.pillFade, easing = LinearEasing))
+            width.snapTo(0f)
+        }
     }
-    LaunchedEffect(pressed, selected, still) {
-        val show = pressed && !selected && !still
-        underlay.animateTo(if (show) 1f else 0f, tween(if (show) 90 else 220))
-    }
-    LaunchedEffect(pressed, still) {
-        if (still) { rippleAlpha.snapTo(0f); return@LaunchedEffect }
-        if (pressed) { rippleAlpha.snapTo(1f); ripple.snapTo(0f); ripple.animateTo(1f, tween(320, easing = decelerate)) } else rippleAlpha.animateTo(0f, tween(200))
-    }
-    val progress = indicator.value
-    val ink = lerp(cs.onSurfaceVariant, cs.onSecondaryContainer, progress)
-    Column(modifier.fillMaxHeight().semantics { role = Role.Tab; this.selected = selected }
-        .pointerInput(Unit) {
-            detectTapGestures(onPress = { at ->
-                pressX = at.x
-                pressed = true
-                try { tryAwaitRelease() } finally { pressed = false }
-            }, onTap = { if (!selectedNow) haptics.tick(); clickNow() })
-        }.pointerInput(Unit) { tabWidth = size.width.toFloat() },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(width = 64.dp, height = 32.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(width = 64.dp, height = 32.dp)) {
-                val pill = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.height / 2f))) }
-                // The grey underlay a press puts down; it fades as the coloured indicator arrives.
-                if (underlay.value > 0.001f) drawRoundRect(cs.onSurface.copy(alpha = 0.10f * underlay.value), size = size, cornerRadius = CornerRadius(size.height / 2f))
-                // The neutral ripple, from the touch point, in the pill's shape.
-                if (rippleAlpha.value > 0.001f) clipPath(pill) {
-                    val centre = Offset((pressX - (tabWidth - size.width) / 2f).coerceIn(0f, size.width), size.height / 2f)
-                    drawCircle(cs.onSurface.copy(alpha = 0.14f * rippleAlpha.value), radius = size.width * 0.95f * ripple.value, center = centre)
-                }
-                // The coloured indicator grows from the middle (and shrinks back into it).
-                if (progress > 0.001f) {
-                    val w = size.width * progress.coerceAtMost(1f)
-                    drawRoundRect(cs.secondaryContainer.copy(alpha = (progress * 3f).coerceAtMost(1f)), topLeft = Offset((size.width - w) / 2f, 0f), size = Size(w, size.height),
-                        cornerRadius = CornerRadius(size.height / 2f))
+    // The ink of the chosen tab changes in the first frame; only the pill and the icon take time.
+    val ink = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant
+    Column(modifier.fillMaxHeight().semantics { this.selected = selected }
+        .clickable(interactionSource = press, indication = null, role = Role.Tab) { clickNow() }.padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
+        // The platform's own ripple (with its sparkle on Android 12 and later), clipped to the full 56 x 32 pill even while the pill is still
+        // growing, as on Clock; there is no grey underlay before the choice.
+        Box(Modifier.size(width = 56.dp, height = 32.dp).clip(RoundedCornerShape(16.dp)).indication(press, if (still) null else ripple(color = cs.onSurface)),
+            contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(width = 56.dp, height = 32.dp)) {
+                val a = alpha.value
+                if (a > 0.001f) {
+                    val open = size.width * (0.22f + 0.78f * width.value.coerceIn(0f, 1.05f))
+                    val w = if (selected) open else open * (0.9f + 0.1f * a)
+                    // The corners stay round whatever the width: a narrow pill is an upright capsule.
+                    drawRoundRect(cs.secondaryContainer.copy(alpha = a), topLeft = Offset((size.width - w) / 2f, 0f), size = Size(w, size.height),
+                        cornerRadius = CornerRadius(minOf(w, size.height) / 2f))
                 }
             }
+            // The icon fills at once; a few then make one calm move of their own (see MorphIcons).
             MorphSymbol(item.icon, selected, size = 24.dp, color = ink)
         }
-        Spacer(Modifier.height(4.dp))
-        Text(item.label, style = MaterialTheme.typography.labelMedium, color = lerp(cs.onSurfaceVariant, cs.onSurface, progress), maxLines = 1)
+        // Measured on Clock: the pill 6 dp from the bar's top, the label's baseline 52.3 dp from it.
+        Spacer(Modifier.height(2.7.dp))
+        Text(item.label, style = navLabel(), color = ink, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
+
+/*
+ * The bar's label, fitted to Clock's five labels in the owner's recording (3 px per dp): Google Sans Flex at 11 sp, weight about 450,
+ * optical size 11, a hair of tracking (0.17 sp). Material's labelMedium (12 sp, 0.5 sp tracking) drew every label about 13 % wider.
+ */
+private val navLabelFamily by lazy {
+    androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.google_sans_flex, weight = androidx.compose.ui.text.font.FontWeight(450),
+        variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(450),
+            androidx.compose.ui.text.font.FontVariation.Setting("opsz", 11f), androidx.compose.ui.text.font.FontVariation.Setting("ROND", 0f))))
+}
+
+@Composable
+private fun navLabel() = MaterialTheme.typography.labelMedium.copy(fontFamily = navLabelFamily, fontWeight = androidx.compose.ui.text.font.FontWeight(450),
+    fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp), letterSpacing = androidx.compose.ui.unit.TextUnit(0.17f, androidx.compose.ui.unit.TextUnitType.Sp))

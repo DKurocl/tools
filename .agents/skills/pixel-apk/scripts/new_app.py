@@ -2,6 +2,10 @@ import argparse
 import json
 import re
 import shutil
+import sys
+
+sys.dont_write_bytecode = True
+from check_family import SKILL, SKILL_PATH
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -26,7 +30,10 @@ module = root / "apps" / a.name
 if not registry.exists():
     if root.exists() and any(root.iterdir()):
         p.error("Initialize in an empty directory or use an existing pixel-apk monorepo")
+    if root.is_relative_to(SKILL):
+        p.error("Generate outside the source skill")
     shutil.copytree(template / "project", root, dirs_exist_ok=True)
+    shutil.copytree(SKILL, root / SKILL_PATH, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 # Every app starts on the owner's shared look: the :family module (theme, rows, switches, morphing
 # icons, haptics, splash handoff) and its rules, copied once into the monorepo.
 kit = template.parent / "family-kit"
@@ -49,7 +56,6 @@ for path in module.rglob("*"):
 icon = template.parent / "icons" / a.name / "color.png"
 if icon.exists():
     import subprocess
-    import sys
     done = subprocess.run([sys.executable, str(Path(__file__).with_name("make_icon.py")), str(icon),
                            str(module / "src" / "main" / "res")])
     if done.returncode == 0:

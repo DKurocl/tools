@@ -28,7 +28,7 @@ class Haptics(private val view: View) {
         if (v == null || !supported(*parts.map { it.first }.toIntArray()) || !view.isHapticFeedbackEnabled) { perform(fallback); return }
         val c = android.os.VibrationEffect.startComposition()
         parts.forEach { (p, scale, delay) -> c.addPrimitive(p, scale, delay) }
-        runCatching { v.vibrate(c.compose(), touch) }
+        runCatching { v.vibrate(c.compose(), touch) }.onFailure { perform(fallback) }
     }
 
     /**
