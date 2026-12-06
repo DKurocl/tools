@@ -33,13 +33,16 @@ enum class ToolId(val id: String, val title: String, val summary: String, val gl
 @Composable
 fun HomeScreen(onOpen: (ToolId) -> Unit) {
     PageScaffold("Tools", onBack = null) {
-        ToolId.entries.chunked(2).forEach { pair ->
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val available = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+        val columns = if (density.fontScale >= 1.5f && with(density) { available.toDp() } < 600.dp) 1 else 2
+        ToolId.entries.chunked(columns).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { tool ->
                     DestinationTile(tool.title, tool.summary, tool.glyph, tool.accent, { onOpen(tool) },
                         Modifier.weight(1f).fillMaxHeight())
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (pair.size < columns) Spacer(Modifier.weight(1f))
             }
         }
     }
