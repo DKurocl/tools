@@ -22,11 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
 import kotlinx.coroutines.flow.distinctUntilChanged
+import ua.olex.family.ButtonKind
 import ua.olex.family.ConnectedChoice
+import ua.olex.family.FamilyButton
+import ua.olex.family.FamilyReading
 import ua.olex.family.PageScaffold
 import ua.olex.family.rememberHaptics
 import ua.olex.tools.math.Level
@@ -45,7 +48,7 @@ fun LevelTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
     val feed = rememberFeed(flow, Vec3(0.0, 0.0, 9.81))
     var mode by rememberSaveable { mutableIntStateOf(0) }
     var calibration by remember { mutableStateOf(prefs.levelCalibration) }
-    var held by remember { mutableStateOf<Vec3?>(null) }
+    var held by rememberHeldVector()
     var note by remember { mutableStateOf<String?>(null) }
     val haptics = rememberHaptics()
     // One tick the moment the reading reaches zero (within 0.1 degree), and again after leaving it.
@@ -78,16 +81,16 @@ fun LevelScreen(
         Adaptive(visual = { if (mode == 0) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FlatBubble(gravity, calibration) } else EdgeBubble(gravity) }) {
             if (mode == 0) {
                 val t = calibration.apply(Level.flat(g))
-                BigReading(Format.degrees(t.totalDeg), "Right edge ${Format.signedDegrees(t.rollDeg)}   Top edge ${Format.signedDegrees(t.pitchDeg)}")
+                FamilyReading(Format.degrees(t.totalDeg), "Right edge ${Format.signedDegrees(t.rollDeg)}   Top edge ${Format.signedDegrees(t.pitchDeg)}")
             } else {
                 val a = Level.onEdge(g)
-                BigReading(Format.degrees(kotlin.math.abs(a)), if (kotlin.math.abs(a) < 0.05) "Level" else if (a > 0) "Turn counter-clockwise" else "Turn clockwise")
+                FamilyReading(Format.degrees(kotlin.math.abs(a)), if (kotlin.math.abs(a) < 0.05) "Level" else if (a > 0) "Turn counter-clockwise" else "Turn clockwise")
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
-                if (mode == 0) ToolButton("Calibrate", onCalibrate, Modifier.weight(1f))
+                FamilyButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
+                if (mode == 0) FamilyButton("Calibrate", onCalibrate, Modifier.weight(1f))
             }
-            if (mode == 0 && calibrated) ToolButton("Reset calibration", onReset, Modifier.fillMaxWidth(), outlined = true)
+            if (mode == 0 && calibrated) FamilyButton("Reset calibration", onReset, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINED)
             if (note != null) AccuracyNote(note)
             AccuracyNote("Phone sensors are good to about 1\u00B0. Calibrate on a surface you know is flat to remove the phone's own offset.")
         }

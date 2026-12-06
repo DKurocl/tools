@@ -23,3 +23,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `Common.kt`. Use shared actions and readings in the adaptive instrument layout.
 - `Permission.kt`, `CompassTool.kt`. Recheck camera microphone and location grants on resume.
 - `SensorFeed.kt`, `AngleTool.kt`. Restore the held angle and its reference.
+- `LevelTool.kt`. Restore the held level and use shared controls.
