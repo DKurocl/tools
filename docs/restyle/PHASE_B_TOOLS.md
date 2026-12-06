@@ -28,3 +28,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `MetalTool.kt`. Group metal detector feedback settings.
 - `SoundTool.kt`. Present sound statistics without invalid readings.
 - `TorchTool.kt`. Expose the torch switch and its brightness to accessibility.
+- `Home.kt`. Build the home grid with shared destination tiles.
