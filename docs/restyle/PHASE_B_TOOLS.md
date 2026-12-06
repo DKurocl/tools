@@ -21,3 +21,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 ## Відновлені зміни
 
 - `Common.kt`. Use shared actions and readings in the adaptive instrument layout.
+- `Permission.kt`, `CompassTool.kt`. Recheck camera microphone and location grants on resume.

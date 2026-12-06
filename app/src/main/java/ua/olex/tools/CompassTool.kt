@@ -23,13 +23,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import ua.olex.family.EntryIcon
+import ua.olex.family.FamilyReading
 import ua.olex.family.FamilyRow
-import ua.olex.family.Glyph
 import ua.olex.family.PageScaffold
 import ua.olex.family.RowPlace
 import ua.olex.family.SwitchRow
@@ -55,7 +54,7 @@ fun CompassTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
     val context = LocalContext.current
     val location = remember(context) { ApproximateLocation(context) }
     var wantTrue by remember { mutableStateOf(prefs.trueNorth) }
-    var granted by remember { mutableStateOf(location.granted) }
+    var granted by permissionState(Manifest.permission.ACCESS_COARSE_LOCATION)
     var declination by remember { mutableStateOf<Double?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok
@@ -88,9 +87,9 @@ fun CompassScreen(heading: () -> Double, slow: HeadingSample, north: NorthMode, 
     PageScaffold("Compass", onBack) {
         val shown = slow.trueHeading((north as? NorthMode.True)?.declination)
         Adaptive(visual = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Dial(heading) } }) {
-            BigReading(Format.heading(shown), Compass.cardinal(shown) + if (!slow.flat) "  (back of the phone)" else "")
+            FamilyReading(Format.heading(shown), Compass.cardinal(shown) + if (!slow.flat) "  (back of the phone)" else "")
             if (slow.accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
-                FamilyRow(RowPlace.Alone, "Calibrate the compass", "Move the phone in a figure eight a few times, away from metal and magnets.", leading = { EntryIcon(Glyph.COMPASS_CALIBRATION) })
+                FamilyRow(RowPlace.Alone, "Calibrate the compass", "Move the phone in a figure eight a few times, away from metal and magnets.")
             }
             SwitchRow(RowPlace.Alone, "True north", when (north) {
                 NorthMode.Magnetic -> "Showing magnetic north. Turn on to correct for declination."

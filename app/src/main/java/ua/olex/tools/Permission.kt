@@ -1,8 +1,5 @@
 package ua.olex.tools
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -19,7 +16,15 @@ import ua.olex.family.EmptyState
 import ua.olex.family.Glyph
 import ua.olex.family.PageScaffold
 
-private fun Context.activity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.activity(); else -> null }
+/** Re-read the actual grant whenever Settings returns control to this activity. */
+@Composable
+internal fun permissionState(permission: String): androidx.compose.runtime.MutableState<Boolean> {
+    val context = LocalContext.current
+    fun allowed() = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    val state = remember(context, permission) { mutableStateOf(allowed()) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { state.value = allowed() }
+    return state
+}
 
 /** What a tool shows when its permission is not granted: one empty page with one action. */
 @Composable
@@ -37,8 +42,8 @@ fun PermissionPage(title: String, glyph: Glyph, heading: String, line: String, a
 @Composable
 fun PermissionGate(permission: String, title: String, glyph: Glyph, heading: String, line: String, askLabel: String = "Allow", onBack: () -> Unit, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) }
-    var denied by remember { mutableStateOf(false) }
+    var granted by permissionState(permission)
+    var denied by androidx.compose.runtime.saveable.rememberSaveable(permission) { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> granted = ok; denied = !ok }
     if (granted) content()
     else PermissionPage(title, glyph, heading, line, askLabel, denied, onAsk = { launcher.launch(permission) }, onSettings = {
