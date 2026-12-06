@@ -180,7 +180,7 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
                         onFrozen(id)
                         kept = true
                         torchOn = false
-                            } catch (_: java.io.IOException) {
+                    } catch (_: java.io.IOException) {
                         messages.show("Could not keep the frame. Try again.")
                     } finally {
                         if (!kept) frames.remove(id)

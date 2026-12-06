@@ -55,10 +55,11 @@ class ServicesTest {
         override fun listen(listener: (Boolean, Int) -> Unit) = AutoCloseable { }
     }
 
-    private class FakeCamera : MagnifierCamera {
+    private class FakeCamera(var unavailable: Boolean = false) : MagnifierCamera {
         val opened = AtomicInteger(); val closed = AtomicInteger()
         override fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onFailure: () -> Unit, onReady: (CameraControls) -> Unit): AutoCloseable {
             opened.incrementAndGet()
+            if (unavailable) onFailure()
             return AutoCloseable { closed.incrementAndGet() }
         }
     }
@@ -112,6 +113,47 @@ class ServicesTest {
         assertEquals(0, camera.closed.get())
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor { camera.closed.get() == 1 }
+    }
+
+    @Test fun cameraPermissionChangedInSettingsIsReadOnEachResume() {
+        val camera = FakeCamera()
+        show(services(camera = camera))
+        rule.onNodeWithText("Magnifier").performClick()
+        rule.onNodeWithText("Camera access").assertExists()
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        waitFor { camera.opened.get() == 1 }
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.onNodeWithText("Camera access").assertExists()
+        assertEquals(1, camera.closed.get())
+    }
+
+    @Test fun busyCameraCanBeRetriedFromItsErrorPage() {
+        shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        val camera = FakeCamera(unavailable = true)
+        show(services(camera = camera))
+        rule.onNodeWithText("Magnifier").performClick()
+        rule.onNodeWithText("Camera unavailable").assertExists()
+        camera.unavailable = false
+        rule.onNodeWithText("Try again").performClick()
+        rule.onNodeWithText("Freeze").assertExists()
+        assertEquals(2, camera.opened.get())
+    }
+
+    @Test fun microphoneRevokedWhileAwayReturnsToThePermissionPage() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val recorder = FakeRecorder()
+        show(services(recorder = recorder))
+        rule.onNodeWithText("Sound").performClick()
+        waitFor { recorder.started.get() == 1 }
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.onNodeWithText("Microphone access").assertExists()
+        assertTrue(recorder.released.get() >= 1)
     }
 
     @Test fun magnifierWithoutPermissionShowsOnePageAndOpensNothing() {
