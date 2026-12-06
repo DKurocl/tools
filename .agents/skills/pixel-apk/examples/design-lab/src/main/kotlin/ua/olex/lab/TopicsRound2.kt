@@ -87,6 +87,9 @@ private fun CardPressDemo(damping: Float, stiffness: Float) {
 fun round2Topics(): List<Topic> {
     val cat = "Round 2: the new parts"
     return listOf(
+        Topic("r2.instruments", cat, "Instrument controls", listOf(
+            Variant("Open the instrument and adjust the reading") { _ -> InstrumentControlsDemo() },
+        )),
         Topic("r2.status", cat, "Status cards and their detail page", listOf(
             Variant("Open a status card, change its state and go back") { _ -> StatusPageDemo() },
         )),
@@ -247,6 +250,24 @@ private fun StatusPageDemo() {
                 ua.olex.family.ConnectedChoice(labels, severity, { severity = it })
                 FamilyRow(RowPlace.Alone, "Back", null) { place = null }
             }
+        }
+    }
+}
+
+@Composable
+private fun InstrumentControlsDemo() {
+    var open by remember { mutableStateOf(false) }
+    var on by remember { mutableStateOf(true) }
+    var level by remember { androidx.compose.runtime.mutableFloatStateOf(2f) }
+    if (!open) {
+        ua.olex.family.DestinationTile("Light", "Adjust the lamp", Glyph.LIGHT_MODE, ua.olex.family.Accent.DISPLAY, { open = true })
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ua.olex.family.FamilyIconSwitch("Lamp", on, Glyph.LIGHT_MODE, { on = !on })
+            val reading = if (on) "${level.toInt()} of 5" else "Off"
+            ua.olex.family.FamilyReading(reading, "Brightness")
+            ua.olex.family.FamilySlider("Brightness", reading, level, { level = it }, range = 1f..5f, steps = 3)
+            ua.olex.family.FamilyButton("Back", { open = false })
         }
     }
 }

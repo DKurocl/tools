@@ -143,3 +143,9 @@ Use `HeroCard` for the current state and `StatTile` for a labelled reading. Use 
 Use `PageHost` for a hierarchy with predictive Back and saved state. Route keys must have stable, unique string forms.
 Use `StatGrid` for several labelled readings on one page: `StatTile`s two to a row, 2 dp apart, 28 dp corners outside the grid and 4 dp between tiles,
 a lone last tile spanning the width. Never build a row of tiles by hand.
+
+## Instruments and launcher grids
+
+Use `DestinationTile` for a tool or section in a grid, `FamilyReading` for a primary live value and
+its caption, `FamilySlider` for a named setting with a spoken value, and `FamilyIconSwitch` for a
+large primary on/off action. Readings reflow when rolling digits would exceed the available width.
