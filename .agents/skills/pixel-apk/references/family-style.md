@@ -151,3 +151,5 @@ its caption, `FamilySlider` for a named setting with a spoken value, and `Family
 large primary on/off action. Readings reflow when rolling digits would exceed the available width.
 
 FamilyReading uses a HeroCard. Pass good with a spoken status such as Level. ConnectedChoice stacks labels when equal-width segments would split them. PageScaffold docks a supplied FAB at enlarged font sizes so it cannot cover another control.
+
+For PageHost, exercise Back before the forward transition finishes, cancel the gesture and then commit Back. The parent must have one active saved-state provider throughout.

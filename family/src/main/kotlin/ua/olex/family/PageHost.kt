@@ -7,6 +7,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,10 +85,10 @@ fun <K : Any> PageHost(
                 drag.snapTo(if (still) 0f else e.progress)
             }
             // Committed: finish the shrink and fade, then show the page before it without a slide of its own.
-            if (!still) drag.animateTo(1.35f, tween(FamilyMotion.backCommit, easing = FamilyMotion.accelerate))
+            if (!still && drag.value > 0f) drag.animateTo(1.35f, tween(FamilyMotion.backCommit, easing = FamilyMotion.accelerate))
             skipSlide = true
-            onBack()
             drag.snapTo(0f); lift.snapTo(0f)
+            onBack()
         } catch (c: CancellationException) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 launch { drag.animateTo(0f, FamilyMotion.backCancel) }
@@ -97,7 +98,9 @@ fun <K : Any> PageHost(
         }
     }
     LaunchedEffect(current) { if (skipSlide) { withFrameNanos { }; skipSlide = false } }
-    val peeking = drag.value > 0f
+    val navigation = updateTransition(current, label = "page")
+    // The outgoing parent owns its saved state until AnimatedContent finishes removing it.
+    val peeking = drag.value > 0f && navigation.currentState == current && !navigation.isRunning
     val slide = with(density) { FamilyMotion.pageOffset.roundToPx() }
     val margin = with(density) { 8.dp.toPx() }
     val maxLift = with(density) { 40.dp.toPx() }
@@ -121,8 +124,7 @@ fun <K : Any> PageHost(
                 shape = RoundedCornerShape(with(density) { (28.dp.toPx() * pull).toDp() })
                 clip = pull > 0f
             }.background(Surfaces.page)) {
-                AnimatedContent(
-                    targetState = current,
+                navigation.AnimatedContent(
                     modifier = Modifier.fillMaxSize(),
                     transitionSpec = {
                         val forward = depth(targetState) > depth(initialState)
@@ -137,7 +139,6 @@ fun <K : Any> PageHost(
                                     fadeOut(tween(FamilyMotion.pageFadeIn, easing = LinearEasing)))
                         }
                     },
-                    label = "page",
                 ) { shown -> pageFor(shown) }
             }
         }
