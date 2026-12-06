@@ -21,7 +21,9 @@ def node(label, tries=4):
             if label in (item.get("text"), item.get("content-desc")):
                 return item
         time.sleep(0.25)
-    raise AssertionError("Missing visible label: " + label)
+    visible = [n.get("text") or n.get("content-desc") for n in ElementTree.fromstring(xml).iter("node")
+               if n.get("package") == PACKAGE and (n.get("text") or n.get("content-desc"))]
+    raise AssertionError(f"Missing {label!r} in the Tools window: {visible}")
 
 
 def tap(label):
@@ -30,7 +32,27 @@ def tap(label):
     shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
 
+def launch_from_home():
+    shell("am", "start", "-W", "-f", "0x10200000", "-a", "android.intent.action.MAIN",
+          "-c", "android.intent.category.LAUNCHER", "-n", ACTIVITY)
+
+
+def task_id():
+    listing = shell("dumpsys", "activity", "activities")
+    for line in listing.splitlines():
+        if "Task{" in line and PACKAGE in line:
+            match = re.search(r"#(\d+)\b", line)
+            if match:
+                return match.group(1)
+    raise AssertionError("Could not find the Tools task")
+
+
 def check():
+    # Cold start uses an explicit component with no launcher action. Start a real launcher task
+    # here so returning through the launcher restores the same task after Android kills its process.
+    shell("am", "force-stop", PACKAGE)
+    launch_from_home()
+    original_task = task_id()
     tap("Angle")
     tap("Hold")
     tap("Set zero")
@@ -54,9 +76,9 @@ def check():
             break
     else:
         raise AssertionError("The background process did not die")
-    shell("am", "start", "-W", "-f", "0x10200000", "-a", "android.intent.action.MAIN",
-          "-c", "android.intent.category.LAUNCHER", "-n", ACTIVITY)
+    launch_from_home()
     assert shell("pidof", PACKAGE) != old_pid
+    assert task_id() == original_task, "The launcher started a different Android task"
     node("Release")
     node("Clear zero")
     shell("input", "keyevent", "KEYCODE_BACK")
