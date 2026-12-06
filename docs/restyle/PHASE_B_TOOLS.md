@@ -24,3 +24,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `Permission.kt`, `CompassTool.kt`. Recheck camera microphone and location grants on resume.
 - `SensorFeed.kt`, `AngleTool.kt`. Restore the held angle and its reference.
 - `LevelTool.kt`. Restore the held level and use shared controls.
+- `LightTool.kt`. Present light statistics in the family grid.

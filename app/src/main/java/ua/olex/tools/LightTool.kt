@@ -1,19 +1,18 @@
 package ua.olex.tools
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import ua.olex.family.FamilyGroup
-import ua.olex.family.FamilyRow
+import ua.olex.family.FamilyButton
+import ua.olex.family.FamilyReading
 import ua.olex.family.PageScaffold
+import ua.olex.family.StatGrid
 import ua.olex.tools.math.LuxReference
 import ua.olex.tools.math.LuxStats
 import ua.olex.tools.sensors.ToolSensors
@@ -36,16 +35,13 @@ fun LightTool(sensors: ToolSensors, onBack: () -> Unit) {
 fun LightScreen(snapshot: LuxSnapshot, onReset: () -> Unit, onBack: () -> Unit) {
     PageScaffold("Light", onBack) {
         val ref = if (snapshot.current.isNaN()) null else LuxReference.nearestBelow(snapshot.current)
-        BigReading(Format.lux(snapshot.current), when {
+        FamilyReading(Format.lux(snapshot.current), when {
             snapshot.current.isNaN() -> "Waiting for the sensor"
             ref == null -> "Darker than moonlight"
             else -> "About as bright as: ${ref.first.lowercase()} (${Format.lux(ref.second)} and up)"
         })
-        FamilyGroup(null, listOf(
-            { place -> FamilyRow(place, "Average", Format.lux(snapshot.average)) },
-            { place -> FamilyRow(place, "Peak", Format.lux(snapshot.max)) },
-        ))
-        Column(Modifier.fillMaxWidth()) { ToolButton("Reset", onReset, Modifier.fillMaxWidth()) }
+        StatGrid("Average" to Format.lux(snapshot.average), "Peak" to Format.lux(snapshot.max))
+        FamilyButton("Reset", onReset, Modifier.fillMaxWidth())
         AccuracyNote("Phone light sensors are rough, often 20% or more off, and sit near the front camera. Cover it to measure darkness.")
     }
 }
