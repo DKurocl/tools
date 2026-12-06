@@ -100,7 +100,7 @@ fun LevelScreen(
 }
 
 @Composable
-private fun FlatBubble(gravity: () -> Vec3, calibration: LevelCalibration) {
+internal fun FlatBubble(gravity: () -> Vec3, calibration: LevelCalibration) {
     val cs = MaterialTheme.colorScheme
     Canvas(Modifier.size(300.dp).clearAndSetSemantics { }) {
         val t = calibration.apply(Level.flat(gravity()))
