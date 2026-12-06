@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,17 +16,21 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.flow.flow
 import ua.olex.family.EmptyState
 import ua.olex.family.EntryIcon
+import ua.olex.family.FamilyButton
 import ua.olex.family.FamilyGroup
+import ua.olex.family.FamilyReading
 import ua.olex.family.FamilyRow
+import ua.olex.family.FamilySlider
 import ua.olex.family.Glyph
 import ua.olex.family.PageScaffold
+import ua.olex.family.StatGrid
 import ua.olex.tools.math.SoundMeter
 import ua.olex.tools.math.SoundSession
 
@@ -65,13 +68,11 @@ fun SoundScreen(state: SoundState, offset: Int, onReset: () -> Unit, onCalibrate
             EmptyState(Glyph.MIC, "Microphone unavailable", "Another app may be using it. Close that app and open Sound again.")
             return@PageScaffold
         }
-        BigReading(if (state.current.isNaN()) "Listening" else String.format(Locale.US, "%.0f dB(A)", state.current), "Approximate")
+        FamilyReading(if (state.current.isNaN()) "Listening" else String.format(Locale.US, "%.0f dB(A)", state.current), "Approximate")
         Graph(state.graph)
-        FamilyGroup(null, listOf(
-            { place -> FamilyRow(place, "Average", if (state.average.isNaN()) "-" else String.format(Locale.US, "%.0f dB(A)", state.average)) },
-            { place -> FamilyRow(place, "Loudest", if (state.max.isInfinite()) "-" else String.format(Locale.US, "%.0f dB(A)", state.max)) },
-        ))
-        ToolButton("Reset", onReset, Modifier.fillMaxWidth())
+        fun value(db: Double) = if (db.isFinite()) String.format(Locale.US, "%.0f dB(A)", db) else "Waiting"
+        StatGrid("Average" to value(state.average), "Loudest" to value(state.max))
+        FamilyButton("Reset", onReset, Modifier.fillMaxWidth())
         FamilyGroup(null, listOf { place ->
             FamilyRow(place, "Calibration", "Offset ${if (offset > 0) "+" else ""}$offset dB. Compare with a sound meter you trust.", leading = { EntryIcon(Glyph.TUNE) }, onClick = onCalibrate)
         })
@@ -102,8 +103,8 @@ private fun Graph(values: List<Double>) {
 @Composable
 fun SoundCalibrationScreen(offset: Int, onChange: (Int) -> Unit, onBack: () -> Unit) {
     PageScaffold("Calibration", onBack) {
-        BigReading((if (offset > 0) "+" else "") + offset + " dB", "Added to the microphone level")
-        Slider(value = offset.toFloat(), onValueChange = { onChange(Math.round(it)) }, valueRange = 60f..120f, modifier = Modifier.fillMaxWidth())
+        FamilyReading((if (offset > 0) "+" else "") + offset + " dB", "Added to the microphone level")
+        FamilySlider("Calibration offset", "$offset dB", offset.toFloat(), { onChange(Math.round(it)) }, range = 60f..120f)
         AccuracyNote("Put the phone next to a sound meter you trust, play a steady sound, and move this until both agree. The default is a typical starting point, not a measurement of your phone.")
     }
 }

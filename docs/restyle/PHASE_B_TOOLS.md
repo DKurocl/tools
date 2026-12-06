@@ -26,3 +26,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `LevelTool.kt`. Restore the held level and use shared controls.
 - `LightTool.kt`. Present light statistics in the family grid.
 - `MetalTool.kt`. Group metal detector feedback settings.
+- `SoundTool.kt`. Present sound statistics without invalid readings.
