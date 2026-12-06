@@ -3,7 +3,6 @@ package ua.olex.tools
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,33 +11,15 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
 import ua.olex.family.FamilyTheme
-import ua.olex.family.Glyph
-import ua.olex.tools.math.MagnifierFilter
-import ua.olex.tools.math.MeasureMode
-import androidx.compose.foundation.layout.fillMaxSize
-import ua.olex.tools.math.TorchLevels
 import ua.olex.family.Surfaces
-import ua.olex.tools.math.LevelCalibration
-import ua.olex.tools.math.MetalReading
-import ua.olex.tools.math.Vec3
-import ua.olex.tools.sensors.HeadingSample
-import java.io.File
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * The design gate: every screen of the app is rendered here in light, dark and at 200 % font into
@@ -48,7 +29,8 @@ import kotlin.math.sin
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class GalleryTest {
+open class GalleryTest {
+    protected open val prefix = ""
     @get:Rule val compose = createComposeRule()
 
     @Test fun rendersEveryScreen() {
@@ -60,14 +42,14 @@ class GalleryTest {
             val (_, dark, scale) = variants[variant]
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, scale)) {
-                FamilyTheme(dark = dark) { Surface(Modifier.fillMaxSize(), color = Surfaces.page) { Screens.all[screen].second() } }
+                FamilyTheme(dark = dark) { Surface(Modifier.fillMaxSize(), color = Surfaces.page) { androidx.compose.runtime.key(screen, variant) { Screens.all[screen].second() } } }
             }
         }
         for (screen in Screens.all.indices) for (variant in variants.indices) {
             compose.runOnIdle { state = screen to variant }
             compose.waitForIdle()
             val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            File("build/reports/ui-previews/${Screens.all[screen].first}-${variants[variant].first}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File("build/reports/ui-previews/${prefix}${Screens.all[screen].first}-${variants[variant].first}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }

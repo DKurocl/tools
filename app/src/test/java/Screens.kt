@@ -1,45 +1,28 @@
 package ua.olex.tools
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
-import ua.olex.family.FamilyTheme
-import ua.olex.family.Glyph
-import ua.olex.tools.math.MagnifierFilter
-import ua.olex.tools.math.MeasureMode
-import androidx.compose.foundation.layout.fillMaxSize
-import ua.olex.tools.math.TorchLevels
-import ua.olex.family.Surfaces
-import ua.olex.tools.math.LevelCalibration
-import ua.olex.tools.math.MetalReading
-import ua.olex.tools.math.Vec3
-import ua.olex.tools.sensors.HeadingSample
-import java.io.File
 import kotlin.math.cos
 import kotlin.math.sin
-
+import ua.olex.family.Glyph
+import ua.olex.tools.math.LevelCalibration
+import ua.olex.tools.math.MagnifierFilter
+import ua.olex.tools.math.MeasureMode
+import ua.olex.tools.math.MetalReading
+import ua.olex.tools.math.TorchLevels
+import ua.olex.tools.math.Vec3
+import ua.olex.tools.sensors.HeadingSample
 
 /** Every screen of the app in its states, with sample data: what the gallery renders and what the checks walk. */
 object Screens {
@@ -86,6 +69,18 @@ object Screens {
             SensorDetailScreen(SensorDetail("LSM6DSV Accelerometer", listOf("Type" to "Accelerometer", "Vendor" to "STMicroelectronics", "Range" to "78.45 m/s\u00B2",
                 "Resolution" to "0.0023 m/s\u00B2", "Power" to "0.18 mA", "Fastest rate" to "2.5 ms", "Wakes the phone" to "No"), listOf("x", "y", "z"), "m/s\u00B2"), listOf(0.021f, 2.904f, 9.371f), {})
         },
+        "sensors-empty" to { SensorsScreen(emptyList(), {}, {}) },
+        "sensors-long" to { SensorsScreen(listOf(SensorItem("long", "Uncalibrated secondary magnetic field sensor", "Magnetic field, integrated environmental sensor controller")), {}, {}) },
+        "sensor-detail-long" to { SensorDetailScreen(SensorDetail("Uncalibrated secondary magnetic field sensor", listOf("Vendor" to "Integrated environmental sensor controller"), listOf("Uncalibrated magnetic field strength"), "microteslas"), null, {}) },
+        "measure-permission" to { PermissionPage("Measure", Glyph.STRAIGHTEN, "Camera access", "Measure places points on the surfaces the camera sees. The camera is on only while this page is open, and nothing is saved unless you tap Save.", "Allow", false, {}, {}, {}) },
+        "measure-denied" to { PermissionPage("Measure", Glyph.STRAIGHTEN, "Camera access", "", "Allow", true, {}, {}, {}) },
+        "ar-checking" to { ArUnavailablePage(ArState.Checking) {} },
+        "ar-unknown" to { ArUnavailablePage(ArState.Unknown) {} },
+        "ar-update" to { ArUnavailablePage(ArState.TooOld) {} },
+        "camera-error" to { CameraUnavailable({}, {}) },
+        "magnifier-permission" to { PermissionPage("Magnifier", Glyph.ZOOM_IN, "Camera access", "The magnifier shows what the back camera sees, larger. The camera is on only while this page is open, and a frozen frame stays private until you tap Save.", "Allow", false, {}, {}, {}) },
+        "torch-missing" to { MissingSensor("Torch", "flash") {} },
+        "compass-no-location" to { CompassScreen({ 12.0 }, HeadingSample(12.0, 2, false), NorthMode.NoLocation, {}, {}) },
         "missing-sensor" to { MissingSensor("Level", "gravity") {} },
         "measure-distance" to { measure(MeasureMode.Distance, true, null, ar(Vec3(-0.35, -0.2, -1.2), Vec3(0.3, -0.15, -1.2), Vec3(0.35, 0.3, -1.4))) },
         "measure-area" to { measure(MeasureMode.Area, true, null, ar(Vec3(-0.4, -0.4, -1.5), Vec3(0.4, -0.4, -1.5), Vec3(0.4, 0.35, -1.5), Vec3(-0.4, 0.35, -1.5))) },

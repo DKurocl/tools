@@ -30,3 +30,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `TorchTool.kt`. Expose the torch switch and its brightness to accessibility.
 - `Home.kt`. Build the home grid with shared destination tiles.
 - `ToolsApp.kt`, `MainActivity.kt`, `MagnifierTool.kt`, `FrozenFrames.kt`, `ServicesTest.kt`. Restore the private magnifier frame and navigate with PageHost.
+- `GalleryTest.kt`, `LandscapeGalleryTest.kt`, `Screens.kt`. Render permission errors and long sensor names in the galleries.
