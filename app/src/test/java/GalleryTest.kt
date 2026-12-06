@@ -1,5 +1,8 @@
 package ua.olex.tools
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -31,6 +34,7 @@ import ua.olex.family.Surfaces
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 open class GalleryTest {
     protected open val prefix = ""
+    protected open val screens get() = Screens.all
     @get:Rule val compose = createComposeRule()
 
     @Test fun rendersEveryScreen() {
@@ -42,14 +46,19 @@ open class GalleryTest {
             val (_, dark, scale) = variants[variant]
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, scale)) {
-                FamilyTheme(dark = dark) { Surface(Modifier.fillMaxSize(), color = Surfaces.page) { androidx.compose.runtime.key(screen, variant) { Screens.all[screen].second() } } }
+                FamilyTheme(dark = dark) { Surface(Modifier.fillMaxSize(), color = Surfaces.page) { androidx.compose.runtime.key(screen, variant) { screens[screen].second() } } }
             }
         }
-        for (screen in Screens.all.indices) for (variant in variants.indices) {
+        for (screen in screens.indices) for (variant in variants.indices) {
             compose.runOnIdle { state = screen to variant }
             compose.waitForIdle()
+            val name = screens[screen].first
+            if (name.endsWith("-controls")) {
+                compose.onNodeWithText(if ("frozen" in name) "Resume" else "Freeze").performScrollTo()
+                compose.waitForIdle()
+            }
             val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            File("build/reports/ui-previews/${prefix}${Screens.all[screen].first}-${variants[variant].first}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File("build/reports/ui-previews/${prefix}${screens[screen].first}-${variants[variant].first}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }

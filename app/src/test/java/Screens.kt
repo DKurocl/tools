@@ -50,7 +50,7 @@ object Screens {
         SensorItem("6|Pressure", "LPS22HH Barometer", "Pressure, STMicroelectronics"),
     )
 
-    val all: List<Pair<String, @Composable () -> Unit>> = listOf(
+    val all: List<Pair<String, @Composable () -> Unit>> = listOf<Pair<String, @Composable () -> Unit>>(
         "home" to { HomeScreen {} },
         "level-flat" to { LevelScreen(0, {}, { g(2.1, -1.4) }, { g(2.1, -1.4) }, LevelCalibration(), false, false, null, {}, {}, {}, {}) },
         "level-flat-level" to { LevelScreen(0, {}, { g(0.0, 0.0) }, { g(0.0, 0.0) }, LevelCalibration(), true, true, "Calibrated: this surface now reads 0.0\u00B0.", {}, {}, {}, {}) },
@@ -101,8 +101,10 @@ object Screens {
         "magnifier" to { MagnifierScreen({ Box(Modifier.fillMaxSize().background(Color(0xFF8A8F98))) }, null, MagnifierFilter.Normal, 8f, 2.5f, {}, true, false, {}, {}, null, {}, {}, {}) },
         "magnifier-frozen" to {
             val shot = remember { ImageBitmap(300, 400).also { b -> Canvas(b).drawRect(androidx.compose.ui.geometry.Rect(0f, 0f, 300f, 400f), Paint().apply { color = Color(0xFFDDE3EA) }) } }
-            MagnifierScreen({}, shot, MagnifierFilter.HighContrast, 8f, 4f, {}, true, false, {}, {}, "Saved to Pictures/Tools.", {}, {}, {})
+            MagnifierScreen({}, shot, MagnifierFilter.HighContrast, 1f, 4f, {}, true, false, {}, {}, "Saved to Pictures/Tools.", {}, {}, {})
         },
-    )
+    ).let { pages ->
+        pages + pages.filter { it.first == "magnifier" || it.first == "magnifier-frozen" }.map { (name, page) -> "$name-controls" to page }
+    }
 
 }

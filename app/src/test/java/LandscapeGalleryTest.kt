@@ -10,4 +10,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LandscapeGalleryTest : GalleryTest() {
     override val prefix = "landscape-"
+    private val names = setOf("home", "level-flat", "compass", "sound", "torch-on", "magnifier", "measure-distance", "sensors")
+    override val screens = Screens.all.filter { it.first in names }
 }
