@@ -7,28 +7,19 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ua.olex.family.RollingNumber
-import ua.olex.family.rememberHaptics
+import ua.olex.family.ButtonKind
+import ua.olex.family.FamilyButton
 
-/** The big reading of a tool: rolling digits centred, a caption under it. */
 @Composable
-fun BigReading(value: String, caption: String?, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        RollingNumber(value, MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface)
-        if (caption != null) Text(caption, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
-}
+fun BigReading(value: String, caption: String?, modifier: Modifier = Modifier) =
+    ua.olex.family.FamilyReading(value, caption, modifier)
 
 /** The one honest line under a reading: how far to trust it. */
 @Composable
@@ -37,13 +28,10 @@ fun AccuracyNote(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Keeps the protected AR screen's call signature while delegating its actions to the shared button. */
 @Composable
 fun ToolButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, outlined: Boolean = false, enabled: Boolean = true) {
-    val haptics = rememberHaptics()
-    val click = { haptics.tick(); onClick() }
-    if (outlined) OutlinedButton(onClick = click, modifier = modifier, enabled = enabled, shapes = ButtonDefaults.shapes()) { Text(label) }
-    else FilledTonalButton(onClick = click, modifier = modifier, enabled = enabled, shapes = ButtonDefaults.shapes()) { Text(label) }
+    FamilyButton(label, onClick, modifier, kind = if (outlined) ButtonKind.OUTLINED else ButtonKind.TONAL, enabled = enabled)
 }
 
 /**
@@ -56,7 +44,7 @@ fun ColumnScope.Adaptive(visual: @Composable (landscape: Boolean) -> Unit, contr
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val landscape = window.width > window.height
     if (landscape) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { visual(true) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
         }
