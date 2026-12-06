@@ -4,7 +4,6 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -37,9 +36,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ua.olex.family.ButtonKind
+import ua.olex.family.FamilyButton
+import ua.olex.family.FamilyGroup
+import ua.olex.family.FamilyReading
 import ua.olex.family.PageScaffold
-import ua.olex.family.ROW_GAP_DP
-import ua.olex.family.RowPlace
 import ua.olex.family.SwitchRow
 import ua.olex.family.rememberHaptics
 import ua.olex.tools.math.MetalDetector
@@ -79,13 +80,13 @@ fun MetalTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
 fun MetalScreen(state: MetalState, level: () -> Double, tone: Boolean, haptics: Boolean, onTone: (Boolean) -> Unit, onHaptics: (Boolean) -> Unit, onRecalibrate: () -> Unit, onBack: () -> Unit) {
     PageScaffold("Metal", onBack) {
         if (!state.ready) {
-            BigReading("Measuring", "Hold the phone still, away from metal, while it learns the field around it.")
+            FamilyReading("Measuring", "Hold the phone still, away from metal, while it learns the field around it.")
             LinearProgressIndicator(progress = { state.progress.toFloat() }, modifier = Modifier.fillMaxWidth())
             MetalControls(tone, haptics, onTone, onHaptics, onRecalibrate)
         } else {
             val r = state.reading!!
             Adaptive(visual = { Gauge(level) }) {
-                BigReading(Format.microTesla(r.delta, signed = true), "Field ${Format.microTesla(state.magnitude)}   Baseline ${Format.microTesla(state.baseline)}")
+                FamilyReading(Format.microTesla(r.delta, signed = true), "Field ${Format.microTesla(state.magnitude)}   Baseline ${Format.microTesla(state.baseline)}")
                 MetalControls(tone, haptics, onTone, onHaptics, onRecalibrate)
             }
         }
@@ -94,11 +95,11 @@ fun MetalScreen(state: MetalState, level: () -> Double, tone: Boolean, haptics: 
 
 @Composable
 private fun ColumnScope.MetalControls(tone: Boolean, haptics: Boolean, onTone: (Boolean) -> Unit, onHaptics: (Boolean) -> Unit, onRecalibrate: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
-        SwitchRow(RowPlace(first = true, last = false), "Tone", "Pitch rises as metal gets closer.", tone, onChange = onTone)
-        SwitchRow(RowPlace(first = false, last = true), "Haptics", "Ticks speed up as metal gets closer.", haptics, onChange = onHaptics)
-    }
-    ToolButton("Measure again", onRecalibrate, Modifier.fillMaxWidth(), outlined = true)
+    FamilyGroup(null, listOf(
+        { place -> SwitchRow(place, "Tone", "Pitch rises as metal gets closer.", tone, onChange = onTone) },
+        { place -> SwitchRow(place, "Haptics", "Ticks speed up as metal gets closer.", haptics, onChange = onHaptics) },
+    ))
+    FamilyButton("Measure again", onRecalibrate, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINED)
     AccuracyNote("Finds magnetic metal (iron, steel, magnets) close to the phone. It does not see aluminium, copper, gold or plastic.")
 }
 
