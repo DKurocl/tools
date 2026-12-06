@@ -76,6 +76,17 @@ class ToolHostTest {
         assertEquals(1, shadow.listeners.size)
     }
 
+    @Test fun heldLevelAndCalibrationResultSurviveTheirRespectiveTransitions() {
+        add(Sensor.TYPE_GRAVITY)
+        rule.onNodeWithText("Level").performClick()
+        rule.onNodeWithText("Hold").performClick()
+        rule.onNodeWithText("Calibrate").performClick()
+        rule.onNodeWithText("Calibrated:", substring = true).assertExists()
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithText("Release").assertExists()
+        rule.onNodeWithText("Level. Right edge", substring = true).assertExists()
+    }
+
     @Test fun aMissingSensorShowsOneEmptyPage() {
         rule.onNodeWithText("Level").performClick()
         rule.waitForIdle()

@@ -49,7 +49,7 @@ fun LevelTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
     var mode by rememberSaveable { mutableIntStateOf(0) }
     var calibration by remember { mutableStateOf(prefs.levelCalibration) }
     var held by rememberHeldVector()
-    var note by remember { mutableStateOf<String?>(null) }
+    val messages = remember { ua.olex.family.Messages() }
     val haptics = rememberHaptics()
     // One tick the moment the reading reaches zero (within 0.1 degree), and again after leaving it.
     LaunchedEffect(mode, calibration) {
@@ -58,14 +58,14 @@ fun LevelTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
     LevelScreen(
         mode = mode, onMode = { mode = it },
         gravity = { held ?: feed.raw.value }, slowGravity = { held ?: feed.slow.value },
-        calibration = calibration, held = held != null, calibrated = calibration != LevelCalibration(), note = note,
+        calibration = calibration, held = held != null, calibrated = calibration != LevelCalibration(), note = null, messages = messages,
         onHold = { held = if (held == null) feed.raw.value else null },
         onCalibrate = {
             val g = feed.raw.value
-            if (Level.fromFlat(g) > 5.0) note = "Put the phone flat on a surface you know is level, face up, then tap Calibrate."
-            else { calibration = LevelCalibration.from(Level.flat(g)).also { prefs.levelCalibration = it }; note = "Calibrated: this surface now reads 0.0°."; haptics.confirm() }
+            if (Level.fromFlat(g) > 5.0) messages.show("Put the phone flat on a surface you know is level, face up, then tap Calibrate.")
+            else { calibration = LevelCalibration.from(Level.flat(g)).also { prefs.levelCalibration = it }; messages.show("Calibrated: this surface now reads 0.0°."); haptics.confirm() }
         },
-        onReset = { calibration = LevelCalibration(); prefs.levelCalibration = calibration; note = null },
+        onReset = { calibration = LevelCalibration(); prefs.levelCalibration = calibration; messages.show("Calibration reset.") },
         onBack = onBack,
     )
 }
@@ -73,25 +73,27 @@ fun LevelTool(sensors: ToolSensors, prefs: ToolPrefs, onBack: () -> Unit) {
 @Composable
 fun LevelScreen(
     mode: Int, onMode: (Int) -> Unit, gravity: () -> Vec3, slowGravity: () -> Vec3, calibration: LevelCalibration,
-    held: Boolean, calibrated: Boolean, note: String?, onHold: () -> Unit, onCalibrate: () -> Unit, onReset: () -> Unit, onBack: () -> Unit,
+    held: Boolean, calibrated: Boolean, note: String?, onHold: () -> Unit, onCalibrate: () -> Unit, onReset: () -> Unit, onBack: () -> Unit, messages: ua.olex.family.Messages = remember { ua.olex.family.Messages() },
 ) {
-    PageScaffold("Level", onBack) {
+    LaunchedEffect(note) { note?.let(messages::show) }
+    PageScaffold("Level", onBack, bottomBar = { ua.olex.family.MessageBar(messages) {} }) {
         ConnectedChoice(listOf("Flat", "Edge"), mode, onMode, Modifier.fillMaxWidth())
         val g = slowGravity()
         Adaptive(visual = { if (mode == 0) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { FlatBubble(gravity, calibration) } else EdgeBubble(gravity) }) {
             if (mode == 0) {
                 val t = calibration.apply(Level.flat(g))
-                FamilyReading(Format.degrees(t.totalDeg), "Right edge ${Format.signedDegrees(t.rollDeg)}   Top edge ${Format.signedDegrees(t.pitchDeg)}")
+                val level = Level.isLevel(t.totalDeg)
+                val status = if (level) "Level. " else ""
+                FamilyReading(Format.degrees(t.totalDeg), status + "Right edge ${Format.signedDegrees(t.rollDeg)}   Top edge ${Format.signedDegrees(t.pitchDeg)}", good = level)
             } else {
                 val a = Level.onEdge(g)
-                FamilyReading(Format.degrees(kotlin.math.abs(a)), if (kotlin.math.abs(a) < 0.05) "Level" else if (a > 0) "Turn counter-clockwise" else "Turn clockwise")
+                FamilyReading(Format.degrees(kotlin.math.abs(a)), if (kotlin.math.abs(a) < 0.05) "Level" else if (a > 0) "Turn counter-clockwise" else "Turn clockwise", good = Level.isLevel(a))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FamilyButton(if (held) "Release" else "Hold", onHold, Modifier.weight(1f))
                 if (mode == 0) FamilyButton("Calibrate", onCalibrate, Modifier.weight(1f))
             }
             if (mode == 0 && calibrated) FamilyButton("Reset calibration", onReset, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINED)
-            if (note != null) AccuracyNote(note)
             AccuracyNote("Phone sensors are good to about 1\u00B0. Calibrate on a surface you know is flat to remove the phone's own offset.")
         }
     }
@@ -116,7 +118,7 @@ private fun FlatBubble(gravity: () -> Vec3, calibration: LevelCalibration) {
         drawLine(cs.outlineVariant, Offset(c.x - r, c.y), Offset(c.x + r, c.y), 1.dp.toPx())
         drawLine(cs.outlineVariant, Offset(c.x, c.y - r), Offset(c.x, c.y + r), 1.dp.toPx())
         drawCircle(if (level) cs.primary else cs.outline, bubbleR + 4.dp.toPx(), c, style = Stroke(if (level) 4.dp.toPx() else 2.dp.toPx()))
-        drawCircle(if (level) cs.primary else cs.primaryContainer, bubbleR, Offset(c.x + dx, c.y + dy))
+        drawCircle(cs.primary, bubbleR, Offset(c.x + dx, c.y + dy))
     }
 }
 
@@ -136,6 +138,6 @@ private fun EdgeBubble(gravity: () -> Vec3) {
         drawRoundRect(cs.outlineVariant, Offset(0f, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2), style = Stroke(2.dp.toPx()))
         val c = Offset(w / 2, size.height / 2)
         for (s in listOf(-1f, 1f)) drawLine(if (level) cs.primary else cs.outline, Offset(c.x + s * (bubbleR + 6.dp.toPx()), top + 8.dp.toPx()), Offset(c.x + s * (bubbleR + 6.dp.toPx()), top + h - 8.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
-        drawCircle(if (level) cs.primary else cs.primaryContainer, bubbleR, Offset(c.x + dx, c.y))
+        drawCircle(cs.primary, bubbleR, Offset(c.x + dx, c.y))
     }
 }
