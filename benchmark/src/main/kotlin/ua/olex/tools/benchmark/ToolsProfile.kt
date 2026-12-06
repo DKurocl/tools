@@ -25,12 +25,15 @@ private fun UiDevice.clickWhenStable(selector: BySelector, attempts: Int = 5) {
 
 /** The home grid is longer than the screen: scroll until the tile is there. */
 private fun UiDevice.scrollToTile(name: String) {
-    repeat(5) {
-        if (hasObject(By.text(name))) return
-        val grid = findObject(By.scrollable(true)) ?: return
-        grid.setGestureMargin(displayWidth / 10)
-        grid.scroll(Direction.DOWN, 0.8f)
-        waitForIdle()
+    for (direction in listOf(Direction.DOWN, Direction.UP)) {
+        for (step in 0..5) {
+            if (hasObject(By.text(name))) return
+            val grid = findObject(By.scrollable(true)) ?: return
+            grid.setGestureMargin(displayWidth / 10)
+            val more = grid.scroll(direction, 0.8f)
+            waitForIdle()
+            if (!more) break
+        }
     }
 }
 
@@ -40,7 +43,7 @@ private fun MacrobenchmarkScope.visit(tool: String) {
     device.clickWhenStable(By.text(tool))
     check(device.wait(Until.hasObject(By.desc("Back")), 8_000)) { "$tool did not open" }
     device.pressBack()
-    check(device.wait(Until.hasObject(By.text("Compass")), 8_000)) { "Home did not return after $tool" }
+    check(device.wait(Until.hasObject(By.text("Tools")), 8_000)) { "Home did not return after $tool" }
 }
 
 @RunWith(AndroidJUnit4::class)
