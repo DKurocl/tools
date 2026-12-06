@@ -6,6 +6,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RenderEffect
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -17,10 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,12 +26,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,9 +44,18 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
-import ua.olex.family.FamilyChip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ua.olex.family.ButtonKind
+import ua.olex.family.ConnectedChoice
+import ua.olex.family.FamilyButton
+import ua.olex.family.FamilyReading
+import ua.olex.family.FamilySlider
 import ua.olex.family.Glyph
 import ua.olex.family.PageScaffold
+import ua.olex.family.UiTokens
 import ua.olex.tools.math.MagnifierFilter
 
 /** What the open camera lets the page do. */
@@ -60,29 +68,35 @@ interface CameraControls {
 
 /** The back camera for a preview. Closing the returned handle releases the camera; the camera also stops by itself when [LifecycleOwner] stops. */
 interface MagnifierCamera {
-    fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onReady: (CameraControls) -> Unit): AutoCloseable
+    fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onFailure: () -> Unit, onReady: (CameraControls) -> Unit): AutoCloseable
 }
 
 class CameraXMagnifier(private val context: android.content.Context) : MagnifierCamera {
-    override fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onReady: (CameraControls) -> Unit): AutoCloseable {
+    override fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onFailure: () -> Unit, onReady: (CameraControls) -> Unit): AutoCloseable {
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var preview: Preview? = null
+        var state: androidx.lifecycle.LiveData<CameraState>? = null
+        val observer = androidx.lifecycle.Observer<CameraState> { if (it.error != null) onFailure() }
         var closed = false
         future.addListener({
             if (closed) return@addListener
-            val p = future.get()
-            provider = p
-            val preview = Preview.Builder().build().also { it.surfaceProvider = surface }
-            p.unbindAll()
-            val camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
-            onReady(object : CameraControls {
-                override val maxZoom: Float get() = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
-                override val hasTorch: Boolean get() = camera.cameraInfo.hasFlashUnit()
-                override fun zoom(ratio: Float) { camera.cameraControl.setZoomRatio(ratio) }
-                override fun torch(on: Boolean) { camera.cameraControl.enableTorch(on) }
-            })
+            try {
+                val p = future.get()
+                provider = p
+                val useCase = Preview.Builder().build().also { it.surfaceProvider = surface }
+                preview = useCase
+                val camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, useCase)
+                state = camera.cameraInfo.cameraState.also { it.observe(owner, observer) }
+                onReady(object : CameraControls {
+                    override val maxZoom: Float get() = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                    override val hasTorch: Boolean get() = camera.cameraInfo.hasFlashUnit()
+                    override fun zoom(ratio: Float) { camera.cameraControl.setZoomRatio(ratio) }
+                    override fun torch(on: Boolean) { camera.cameraControl.enableTorch(on) }
+                })
+            } catch (_: Exception) { onFailure() }
         }, ContextCompat.getMainExecutor(context))
-        return AutoCloseable { closed = true; provider?.unbindAll() }
+        return AutoCloseable { closed = true; state?.removeObserver(observer); preview?.let { provider?.unbind(it) } }
     }
 }
 
@@ -94,39 +108,89 @@ internal fun Bitmap.filtered(filter: MagnifierFilter): Bitmap {
 }
 
 @Composable
-fun MagnifierTool(services: ToolServices, onBack: () -> Unit) {
+internal fun MagnifierTool(services: ToolServices, frames: FrozenFrames, frameId: String?, onFrozen: (String) -> Unit, clearFrame: () -> Unit, onBack: () -> Unit) {
     PermissionGate(Manifest.permission.CAMERA, "Magnifier", Glyph.ZOOM_IN, "Camera access",
-        "The magnifier shows what the back camera sees, larger. The camera is on only while this page is open, and nothing is saved unless you tap Save.", onBack = onBack) {
-        MagnifierLive(services, onBack)
+        "The magnifier shows what the back camera sees, larger. The camera is on only while this page is open, and a frozen frame stays private until you tap Save.", onBack = onBack) {
+        MagnifierLive(services, frames, frameId, onFrozen, clearFrame, onBack)
     }
 }
 
 @Composable
-private fun MagnifierLive(services: ToolServices, onBack: () -> Unit) {
+private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId: String?, onFrozen: (String) -> Unit, clearFrame: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER } }
     var controls by remember { mutableStateOf<CameraControls?>(null) }
-    DisposableEffect(owner, services.camera) {
-        val handle = services.camera.open(owner, view.surfaceProvider) { controls = it }
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var filter by rememberSaveable { mutableStateOf(MagnifierFilter.Normal) }
+    var maxZoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var frozen by remember { mutableStateOf<Bitmap?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(frameId) {
+        if (frameId != null && frozen == null) {
+            frozen = withContext(Dispatchers.IO) { frames.read(frameId) }
+            if (frozen == null) { clearFrame(); note = "The temporary frame is unavailable." }
+        }
+    }
+    if (failed && frameId == null) {
+        CameraUnavailable({ failed = false; attempt++ }, onBack)
+        return
+    }
+    if (frameId == null) DisposableEffect(owner, services.camera, attempt) {
+        val handle = services.camera.open(owner, view.surfaceProvider, { failed = true }) { controls = it }
         onDispose { handle.close(); controls = null }
     }
-    var zoom by remember { mutableFloatStateOf(1f) }
     var torchOn by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf(MagnifierFilter.Normal) }
-    var frozen by remember { mutableStateOf<Bitmap?>(null) }
-    var note by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(controls) { controls?.zoom(zoom); controls?.torch(torchOn) }
+    LaunchedEffect(controls) {
+        controls?.let {
+            maxZoom = it.maxZoom.coerceAtLeast(1f)
+            zoom = zoom.coerceIn(1f, maxZoom)
+            it.zoom(zoom)
+            it.torch(torchOn)
+        }
+    }
     val effect = remember(filter) {
         if (filter == MagnifierFilter.Normal) null else RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(filter.matrix())).asComposeRenderEffect()
     }
     MagnifierScreen(
-        preview = { AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { renderEffect = effect }) },
-        frozen = frozen?.asImageBitmap(), filter = filter, maxZoom = controls?.maxZoom ?: 1f, zoom = zoom,
+        preview = { if (frameId == null) AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { renderEffect = effect }) },
+        frozen = frozen?.asImageBitmap(), filter = filter, maxZoom = if (frameId == null) maxZoom else 1f, zoom = zoom,
         onZoom = { zoom = it; controls?.zoom(it) },
         hasTorch = controls?.hasTorch == true, torchOn = torchOn, onTorch = { torchOn = it; controls?.torch(it) },
         onFilter = { filter = it }, note = note,
-        onFreeze = { if (frozen == null) frozen = view.bitmap else { frozen = null; note = null } },
+        onFreeze = {
+            if (frameId != null) {
+                clearFrame()
+                frozen = null
+                note = null
+            } else if (!saving) {
+                val shot = view.bitmap
+                if (shot == null) note = "The camera has no frame yet."
+                else scope.launch {
+                    saving = true
+                    val id = java.util.UUID.randomUUID().toString()
+                    var kept = false
+                    try {
+                        withContext(Dispatchers.IO) { frames.write(id, shot) }
+                        ensureActive()
+                        frozen = shot
+                        onFrozen(id)
+                        kept = true
+                        torchOn = false
+                        note = null
+                    } catch (_: java.io.IOException) {
+                        note = "Could not keep the frame. Try again."
+                    } finally {
+                        if (!kept) frames.remove(id)
+                        saving = false
+                    }
+                }
+            }
+        },
         onSave = {
             val shot = frozen
             if (shot != null) {
@@ -145,24 +209,30 @@ fun MagnifierScreen(
 ) {
     PageScaffold("Magnifier", onBack) {
         Adaptive(visual = { landscape ->
-            Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) 4f / 3f else 3f / 4f).heightIn(max = 520.dp).clip(RoundedCornerShape(28.dp))) {
+            Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) 4f / 3f else 3f / 4f).heightIn(max = 520.dp).clip(RoundedCornerShape(UiTokens.outerCorner))) {
                 if (frozen != null) Image(frozen, "Frozen frame", Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(filter.matrix())))
                 else preview()
             }
         }) {
-            BigReading(String.format(Locale.US, "%.1f\u00D7", zoom), if (frozen != null) "Frame frozen" else null)
-            if (maxZoom > 1.05f) Slider(value = zoom, onValueChange = onZoom, valueRange = 1f..maxZoom, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (f in MagnifierFilter.entries) FamilyChip(f.label, f == filter, { onFilter(f) })
-            }
+            FamilyReading(String.format(Locale.US, "%.1f\u00D7", zoom), if (frozen != null) "Frame frozen" else null)
+            if (maxZoom > 1.05f) FamilySlider("Zoom", String.format(Locale.US, "%.1f times", zoom), zoom, onZoom, range = 1f..maxZoom)
+            ConnectedChoice(MagnifierFilter.entries.map { it.label }, filter.ordinal, { onFilter(MagnifierFilter.entries[it]) }, Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolButton(if (frozen != null) "Resume" else "Freeze", onFreeze, Modifier.weight(1f))
-                if (frozen != null) ToolButton("Save", onSave, Modifier.weight(1f))
-                else if (hasTorch) ToolButton(if (torchOn) "Light off" else "Light on", { onTorch(!torchOn) }, Modifier.weight(1f), outlined = true)
+                FamilyButton(if (frozen != null) "Resume" else "Freeze", onFreeze, Modifier.weight(1f))
+                if (frozen != null) FamilyButton("Save", onSave, Modifier.weight(1f))
+                else if (hasTorch) FamilyButton(if (torchOn) "Light off" else "Light on", { onTorch(!torchOn) }, Modifier.weight(1f), kind = ButtonKind.OUTLINED)
             }
             if (note != null) AccuracyNote(note)
             AccuracyNote("Zoom is the camera's own; past its optical range it is digital and gets softer. Freeze keeps the frame so you can read it without holding still.")
         }
+    }
+}
+
+@Composable
+internal fun CameraUnavailable(onRetry: () -> Unit, onBack: () -> Unit) {
+    PageScaffold("Magnifier", onBack) {
+        ua.olex.family.EmptyState(Glyph.ZOOM_IN, "Camera unavailable", "Close other apps using the camera and try again.",
+            action = "Try again", onAction = onRetry)
     }
 }

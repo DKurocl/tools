@@ -29,3 +29,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `SoundTool.kt`. Present sound statistics without invalid readings.
 - `TorchTool.kt`. Expose the torch switch and its brightness to accessibility.
 - `Home.kt`. Build the home grid with shared destination tiles.
+- `ToolsApp.kt`, `MainActivity.kt`, `MagnifierTool.kt`, `FrozenFrames.kt`, `ServicesTest.kt`. Restore the private magnifier frame and navigate with PageHost.

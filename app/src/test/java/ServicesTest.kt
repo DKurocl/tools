@@ -4,9 +4,9 @@ import android.Manifest
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.camera.core.Preview
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -57,7 +57,7 @@ class ServicesTest {
 
     private class FakeCamera : MagnifierCamera {
         val opened = AtomicInteger(); val closed = AtomicInteger()
-        override fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onReady: (CameraControls) -> Unit): AutoCloseable {
+        override fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onFailure: () -> Unit, onReady: (CameraControls) -> Unit): AutoCloseable {
             opened.incrementAndGet()
             return AutoCloseable { closed.incrementAndGet() }
         }
