@@ -1,5 +1,9 @@
 package ua.olex.tools
 
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +55,20 @@ class RenderContractsTest {
         val high = rule.onNodeWithText("High contrast").performScrollTo().fetchSemanticsNode()
         val inverted = rule.onNodeWithText("Inverted").performScrollTo().fetchSemanticsNode()
         assertTrue(high.size.width > 400 && high.size.width == inverted.size.width)
+    }
+
+    @Test fun completeSensorNameRemainsReadableAtLargeFont() {
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, 2f)) {
+                FamilyTheme { Screens.all.first { it.first == "sensor-detail-long" }.second() }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("Uncalibrated secondary magnetic field sensor")
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val text = layouts.single()
+        assertTrue(!text.hasVisualOverflow && (0 until text.lineCount).none(text::isLineEllipsized))
     }
 
     @Test fun tiltedBubbleHasContrastAgainstTheLightPage() {

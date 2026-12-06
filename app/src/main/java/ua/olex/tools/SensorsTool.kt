@@ -82,8 +82,8 @@ fun SensorDetailTool(sensors: ToolSensors, id: String, onBack: () -> Unit) {
 
 @Composable
 fun SensorDetailScreen(detail: SensorDetail, values: List<Float>?, onBack: () -> Unit) {
-    PageScaffold(detail.title, onBack) {
-        FamilyGroup("Live values", detail.valueLabels.mapIndexed { i, label ->
+    PageScaffold("Sensor readings", onBack) {
+        FamilyGroup(detail.title, detail.valueLabels.mapIndexed { i, label ->
             { place -> FamilyRow(place, label, values?.getOrNull(i)?.let { String.format(Locale.US, "%.3f %s", it, detail.unit).trim() } ?: "Waiting for the sensor") }
         })
         FamilyGroup("About this sensor", detail.facts.map { (k, v) -> { place -> FamilyRow(place, k, v) } })

@@ -106,7 +106,7 @@ class ToolHostTest {
         rule.waitForIdle()
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackCancelled() }
         rule.waitForIdle()
-        rule.onNodeWithText("Live values").assertExists()
+        rule.onNodeWithText("Sensor readings").assertExists()
         back()
         rule.onNodeWithText("Sensors").assertExists()
         assertTrue(shadow.listeners.isEmpty())
