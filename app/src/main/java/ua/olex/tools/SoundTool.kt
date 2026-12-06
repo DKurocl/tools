@@ -86,7 +86,13 @@ private fun Graph(values: List<Double>) {
     val cs = MaterialTheme.colorScheme
     val description = if (values.isEmpty()) "Level graph, no data yet"
         else String.format(Locale.US, "Level over the last %d seconds, from %.0f to %.0f dB(A)", values.size, values.min(), values.max())
-    Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = description }) {
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Column(Modifier.height(140.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceAround) {
+            listOf(100, 80, 60, 40).forEach { mark ->
+                androidx.compose.material3.Text("$mark", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            }
+        }
+        Canvas(Modifier.weight(1f).height(140.dp).semantics { contentDescription = description }) {
         val lo = 30.0; val hi = 110.0
         fun y(db: Double) = (size.height * (1 - ((db - lo) / (hi - lo)).coerceIn(0.0, 1.0))).toFloat()
         for (g in listOf(40.0, 60.0, 80.0, 100.0)) drawLine(cs.outlineVariant, Offset(0f, y(g)), Offset(size.width, y(g)), 1.dp.toPx())
@@ -98,6 +104,8 @@ private fun Graph(values: List<Double>) {
             drawPath(path, cs.primary, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
+    }
+    androidx.compose.material3.Text("Last 60 seconds · dB(A)", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
 }
 
 @Composable

@@ -33,3 +33,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `GalleryTest.kt`, `LandscapeGalleryTest.kt`, `Screens.kt`. Render permission errors and long sensor names in the galleries.
 - Ядро a0c4f3a синхронізоване. check_family.py повернув Already up to date. У маніфестах APK v8 та CI 47650060431 різняться лише versionCode та versionName (8 і 9). VIBRATE був у v8. Мережевих дозволів немає.
 - Home при 200% використовує широку плитку у вузькому вікні. HomeScaleTest звіряє координати двох перших плиток.
+- Sound отримав шкалу 40, 60, 80, 100 dB(A) і підпис часового вікна. SoundScaleTest перевіряє шкалу та відсутність NaN.
