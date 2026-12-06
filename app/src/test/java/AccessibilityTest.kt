@@ -1,5 +1,13 @@
 package ua.olex.tools
 
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
+import org.junit.Assert.assertEquals
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -30,6 +38,16 @@ import ua.olex.family.Surfaces
 class AccessibilityTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun torchAnnouncesItsRoleStateAndBrightnessUnit() {
+        compose.setContent { FamilyTheme { Screens.all.first { it.first == "torch-on" }.second() } }
+        val toggle = compose.onNodeWithContentDescription("Torch switch").fetchSemanticsNode().config
+        assertEquals(Role.Switch, toggle[SemanticsProperties.Role])
+        assertEquals(ToggleableState.On, toggle[SemanticsProperties.ToggleableState])
+        val slider = compose.onNodeWithContentDescription("Brightness").fetchSemanticsNode().config
+        assertEquals("4 of 5", slider[SemanticsProperties.StateDescription])
+        assertTrue(slider.contains(SemanticsActions.SetProgress))
+    }
+
     @Test fun everyTappableThingIsBigEnoughAndHasAName() {
         var index by androidx.compose.runtime.mutableIntStateOf(0)
         compose.setContent { FamilyTheme { Surface(Modifier.fillMaxSize(), color = Surfaces.page) { Screens.all[index].second() } } }
@@ -37,7 +55,13 @@ class AccessibilityTest {
         for (i in Screens.all.indices) {
             compose.runOnIdle { index = i }
             compose.waitForIdle()
-            for (node in compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
+            val inPage = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasScrollAction()))
+            val inPageIds = inPage.fetchSemanticsNodes().map { it.id }.toSet()
+            val all = compose.onAllNodes(hasClickAction())
+            for (index in all.fetchSemanticsNodes().indices) {
+                val control = all[index]
+                if (control.fetchSemanticsNode().id in inPageIds) control.performScrollTo()
+                val node = control.fetchSemanticsNode()
                 // The area a finger can hit: Material components widen it beyond what they draw.
                 val dpW = node.touchBoundsInRoot.width / 2f
                 val dpH = node.touchBoundsInRoot.height / 2f
