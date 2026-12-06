@@ -129,11 +129,11 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
     var maxZoom by rememberSaveable { mutableFloatStateOf(1f) }
     var frozen by remember { mutableStateOf<Bitmap?>(null) }
     var saving by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf<String?>(null) }
+    val messages = remember { ua.olex.family.Messages() }
     LaunchedEffect(frameId) {
         if (frameId != null && frozen == null) {
             frozen = withContext(Dispatchers.IO) { frames.read(frameId) }
-            if (frozen == null) { clearFrame(); note = "The temporary frame is unavailable." }
+            if (frozen == null) { clearFrame(); messages.show("The temporary frame is unavailable.") }
         }
     }
     if (failed && frameId == null) {
@@ -161,15 +161,14 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
         frozen = frozen?.asImageBitmap(), filter = filter, maxZoom = if (frameId == null) maxZoom else 1f, zoom = zoom,
         onZoom = { zoom = it; controls?.zoom(it) },
         hasTorch = controls?.hasTorch == true, torchOn = torchOn, onTorch = { torchOn = it; controls?.torch(it) },
-        onFilter = { filter = it }, note = note,
+        onFilter = { filter = it }, note = null, messages = messages,
         onFreeze = {
             if (frameId != null) {
                 clearFrame()
                 frozen = null
-                note = null
             } else if (!saving) {
                 val shot = view.bitmap
-                if (shot == null) note = "The camera has no frame yet."
+                if (shot == null) messages.show("The camera has no frame yet.")
                 else scope.launch {
                     saving = true
                     val id = java.util.UUID.randomUUID().toString()
@@ -181,9 +180,8 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
                         onFrozen(id)
                         kept = true
                         torchOn = false
-                        note = null
-                    } catch (_: java.io.IOException) {
-                        note = "Could not keep the frame. Try again."
+                            } catch (_: java.io.IOException) {
+                        messages.show("Could not keep the frame. Try again.")
                     } finally {
                         if (!kept) frames.remove(id)
                         saving = false
@@ -195,7 +193,7 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
             val shot = frozen
             if (shot != null) {
                 val uri = services.photos.save(shot.filtered(filter), "Magnifier-" + System.currentTimeMillis())
-                note = if (uri != null) "Saved to Pictures/Tools." else "Could not save the picture."
+                messages.show(if (uri != null) "Saved to Pictures/Tools." else "Could not save the picture.")
             }
         },
         onBack = onBack,
@@ -205,9 +203,10 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
 @Composable
 fun MagnifierScreen(
     preview: @Composable () -> Unit, frozen: ImageBitmap?, filter: MagnifierFilter, maxZoom: Float, zoom: Float, onZoom: (Float) -> Unit,
-    hasTorch: Boolean, torchOn: Boolean, onTorch: (Boolean) -> Unit, onFilter: (MagnifierFilter) -> Unit, note: String?, onFreeze: () -> Unit, onSave: () -> Unit, onBack: () -> Unit,
+    hasTorch: Boolean, torchOn: Boolean, onTorch: (Boolean) -> Unit, onFilter: (MagnifierFilter) -> Unit, note: String?, onFreeze: () -> Unit, onSave: () -> Unit, onBack: () -> Unit, messages: ua.olex.family.Messages = remember { ua.olex.family.Messages() },
 ) {
-    PageScaffold("Magnifier", onBack) {
+    LaunchedEffect(note) { note?.let(messages::show) }
+    PageScaffold("Magnifier", onBack, bottomBar = { ua.olex.family.MessageBar(messages) {} }) {
         Adaptive(visual = { landscape ->
             Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) 4f / 3f else 3f / 4f).heightIn(max = 520.dp).clip(RoundedCornerShape(UiTokens.outerCorner))) {
                 if (frozen != null) Image(frozen, "Frozen frame", Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
@@ -223,7 +222,6 @@ fun MagnifierScreen(
                 if (frozen != null) FamilyButton("Save", onSave, Modifier.weight(1f))
                 else if (hasTorch) FamilyButton(if (torchOn) "Light off" else "Light on", { onTorch(!torchOn) }, Modifier.weight(1f), kind = ButtonKind.OUTLINED)
             }
-            if (note != null) AccuracyNote(note)
             AccuracyNote("Zoom is the camera's own; past its optical range it is digital and gets softer. Freeze keeps the frame so you can read it without holding still.")
         }
     }
