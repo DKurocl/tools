@@ -27,3 +27,4 @@ Next: зібрати відновлені зміни, перевірити ре�
 - `LightTool.kt`. Present light statistics in the family grid.
 - `MetalTool.kt`. Group metal detector feedback settings.
 - `SoundTool.kt`. Present sound statistics without invalid readings.
+- `TorchTool.kt`. Expose the torch switch and its brightness to accessibility.

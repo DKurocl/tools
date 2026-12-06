@@ -1,14 +1,8 @@
 package ua.olex.tools
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,8 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -28,9 +20,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import ua.olex.family.ConnectedChoice
+import ua.olex.family.FamilyIconSwitch
+import ua.olex.family.FamilyReading
+import ua.olex.family.FamilySlider
 import ua.olex.family.Glyph
 import ua.olex.family.PageScaffold
-import ua.olex.family.Symbol
 import ua.olex.family.rememberHaptics
 import ua.olex.tools.math.Sos
 import ua.olex.tools.math.TorchLevels
@@ -81,17 +75,13 @@ fun TorchScreen(on: Boolean, levels: TorchLevels, level: Int, mode: Int, onToggl
         ConnectedChoice(listOf("Steady", "SOS"), mode, onMode, Modifier.fillMaxWidth())
         Adaptive(visual = {
             Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                val cs = MaterialTheme.colorScheme
-                Surface(onClick = onToggle, shape = CircleShape, color = if (on) cs.primary else cs.surfaceContainerHighest, modifier = Modifier.size(176.dp).semantics { contentDescription = "Torch switch" }) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Symbol(if (on) Glyph.FLASHLIGHT_ON else Glyph.FLASHLIGHT_OFF, size = 72.dp, color = if (on) cs.onPrimary else cs.onSurfaceVariant, filled = on)
-                    }
-                }
+                FamilyIconSwitch("Torch switch", on, if (on) Glyph.FLASHLIGHT_ON else Glyph.FLASHLIGHT_OFF, onToggle)
             }
         }) {
-            BigReading(if (on) (if (mode == 1) "SOS" else "On") else "Off", if (levels.steps > 1) "Brightness $level of ${levels.steps}" else "This phone's torch has one brightness")
+            FamilyReading(if (on) (if (mode == 1) "SOS" else "On") else "Off", if (levels.steps > 1) "Brightness $level of ${levels.steps}" else "This phone's torch has one brightness")
             if (levels.steps > 1) {
-                Slider(value = levels.positionFor(level).toFloat(), onValueChange = { onLevel(levels.levelFor(it.toDouble())) }, steps = (levels.steps - 2).coerceAtLeast(0), modifier = Modifier.fillMaxWidth())
+                FamilySlider("Brightness", "$level of ${levels.steps}", levels.positionFor(level).toFloat(),
+                    { onLevel(levels.levelFor(it.toDouble())) }, steps = (levels.steps - 2).coerceAtLeast(0))
             }
             AccuracyNote(if (mode == 1) "SOS flashes three short, three long, three short, and stops when you leave this page." else "The torch stays on when you leave this page. The Quick Settings tile switches it off.")
         }
