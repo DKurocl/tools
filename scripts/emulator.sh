@@ -46,3 +46,8 @@ for iteration in $(seq 1 7); do
 done | tee emulator-evidence/cold-start.txt
 test "$(grep -c '^TotalTime: [0-9][0-9]*' emulator-evidence/cold-start.txt)" -eq 7
 echo "TOOLS_COLD_START_MS $(grep '^TotalTime' emulator-evidence/cold-start.txt | awk '{print $2}' | tr '\n' ' ')"
+
+for kind in baseline startup; do
+    echo "TOOLS_PROFILE_RULES $kind $(grep -c . "emulator-evidence/$kind-prof.txt")"
+done
+python3 scripts/check_ui_state.py | tee emulator-evidence/ui-state.txt
