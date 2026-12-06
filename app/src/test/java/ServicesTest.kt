@@ -1,5 +1,7 @@
 package ua.olex.tools
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+
 import android.Manifest
 import android.app.Application
 import android.graphics.Bitmap
@@ -55,8 +57,9 @@ class ServicesTest {
         override fun listen(listener: (Boolean, Int) -> Unit) = AutoCloseable { }
     }
 
-    private class FakeCamera(var unavailable: Boolean = false) : MagnifierCamera {
+    private class FakeCamera(var unavailable: Boolean = false, val shot: Bitmap? = null) : MagnifierCamera {
         val opened = AtomicInteger(); val closed = AtomicInteger()
+        override fun frame(preview: androidx.camera.view.PreviewView) = shot
         override fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onFailure: () -> Unit, onReady: (CameraControls) -> Unit): AutoCloseable {
             opened.incrementAndGet()
             if (unavailable) onFailure()
@@ -154,6 +157,27 @@ class ServicesTest {
         rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         rule.onNodeWithText("Microphone access").assertExists()
         assertTrue(recorder.released.get() >= 1)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun restoredFrozenPageKeepsTheCameraClosedUntilResume() {
+        shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        val camera = FakeCamera(shot = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888))
+        val service = services(camera = camera)
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        tester.setContent { FamilyTheme { ToolsApp(service) } }
+        rule.onNodeWithText("Magnifier").performClick()
+        rule.onNodeWithText("Freeze").performClick()
+        waitFor { camera.closed.get() == 1 }
+        rule.onNodeWithContentDescription("Frozen frame").assertExists()
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Frozen frame").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, camera.opened.get())
+        rule.onNodeWithText("Resume").performClick()
+        waitFor { camera.opened.get() == 2 }
+        rule.onNodeWithContentDescription("Frozen frame").assertDoesNotExist()
+        assertTrue(java.io.File(app.cacheDir, "magnifier").listFiles().orEmpty().isEmpty())
     }
 
     @Test fun magnifierWithoutPermissionShowsOnePageAndOpensNothing() {

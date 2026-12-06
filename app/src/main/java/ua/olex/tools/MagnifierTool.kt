@@ -68,6 +68,7 @@ interface CameraControls {
 
 /** The back camera for a preview. Closing the returned handle releases the camera; the camera also stops by itself when [LifecycleOwner] stops. */
 interface MagnifierCamera {
+    fun frame(preview: PreviewView): Bitmap? = preview.bitmap
     fun open(owner: LifecycleOwner, surface: Preview.SurfaceProvider, onFailure: () -> Unit, onReady: (CameraControls) -> Unit): AutoCloseable
 }
 
@@ -167,7 +168,7 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
                 clearFrame()
                 frozen = null
             } else if (!saving) {
-                val shot = view.bitmap
+                val shot = services.camera.frame(view)
                 if (shot == null) messages.show("The camera has no frame yet.")
                 else scope.launch {
                     saving = true
@@ -191,8 +192,8 @@ private fun MagnifierLive(services: ToolServices, frames: FrozenFrames, frameId:
         },
         onSave = {
             val shot = frozen
-            if (shot != null) {
-                val uri = services.photos.save(shot.filtered(filter), "Magnifier-" + System.currentTimeMillis())
+            if (shot != null) scope.launch {
+                val uri = withContext(Dispatchers.IO) { services.photos.save(shot.filtered(filter), "Magnifier-" + System.currentTimeMillis()) }
                 messages.show(if (uri != null) "Saved to Pictures/Tools." else "Could not save the picture.")
             }
         },
