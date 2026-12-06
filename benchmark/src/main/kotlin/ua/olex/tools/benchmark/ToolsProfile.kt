@@ -1,25 +1,29 @@
 package ua.olex.tools.benchmark
 
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.StaleObjectException
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Finds and clicks again when the node went stale: pages animate while they change. */
-private fun UiDevice.clickWhenStable(selector: BySelector, attempts: Int = 5) {
-    repeat(attempts) {
-        waitForIdle()
-        val node = checkNotNull(wait(Until.findObject(selector), 8_000)) { "Not found: $selector" }
-        try { node.click(); return } catch (_: StaleObjectException) { }
+/** Activate the tile's accessibility action even when the grid is settling after a scroll. */
+private fun AccessibilityNodeInfo.tileButton(title: String): AccessibilityNodeInfo? {
+    if (text?.toString() == title && isVisibleToUser) {
+        var button: AccessibilityNodeInfo? = this
+        while (button != null && !button.isClickable) button = button.parent
+        return button
     }
-    error("Could not click $selector after $attempts attempts")
+    for (index in 0 until childCount) {
+        getChild(index)?.tileButton(title)?.let { return it }
+    }
+    return null
 }
 
 /** The home grid is longer than the screen: scroll until the tile is there. */
@@ -43,9 +47,20 @@ private fun UiDevice.scrollToTile(name: String) {
 /** Opens a tool from the home grid, waits for its page, and comes back. */
 private fun MacrobenchmarkScope.visit(tool: String) {
     device.scrollToTile(tool)
-    device.clickWhenStable(By.pkg("ua.olex.tools").text(tool))
-    check(device.wait(Until.hasObject(By.desc("Back")), 8_000)) { "$tool did not open" }
-    check(device.wait(Until.gone(By.pkg("ua.olex.tools").text("Tools")), 8_000)) { "$tool did not finish opening" }
+    val home = By.pkg("ua.olex.tools").text("Tools")
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val deadline = SystemClock.uptimeMillis() + 8_000
+    var activated = false
+    while (!activated && SystemClock.uptimeMillis() < deadline) {
+        val root = automation.rootInActiveWindow
+        val button = root?.takeIf { it.packageName == "ua.olex.tools" }?.tileButton(tool)
+        activated = button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        if (!activated) SystemClock.sleep(100)
+    }
+    check(activated) { "Could not activate the $tool tile" }
+    check(device.wait(Until.gone(home), 8_000)) { "$tool did not finish opening" }
+    check(device.wait(Until.hasObject(By.pkg("ua.olex.tools").desc("Back")), 8_000)) { "$tool did not open" }
+    check(device.hasObject(By.pkg("ua.olex.tools").text(tool))) { "Expected the $tool page" }
     device.pressBack()
     check(device.wait(Until.hasObject(By.pkg("ua.olex.tools").text("Tools")), 8_000)) { "Home did not return after $tool" }
 }
